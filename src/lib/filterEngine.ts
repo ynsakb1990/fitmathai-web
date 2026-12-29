@@ -3,6 +3,8 @@ import {
   DISEASE_OPTIONS,
   ExcludedRecipe,
   FilterResult,
+  MathPlan,
+  MealTarget,
   MealType,
   Recipe,
   UserProfile,
@@ -17,30 +19,96 @@ const diseaseLabelMap = Object.fromEntries(
 
 const MEAL_ORDER: MealType[] = ["kahvalti", "ogle", "aksam", "ara_ogun"];
 
-function calculateBaseProteinRatio(recipe: Recipe): number {
+function calculateBaseMacros(recipe: Recipe) {
   let calories = 0;
   let protein = 0;
+  let carbs = 0;
+  let fat = 0;
   for (const ing of recipe.ingredients) {
-    calories += (ing.caloriesPer100g * ing.baseGrams) / 100;
-    protein += (ing.proteinPer100g * ing.baseGrams) / 100;
+    const ratio = ing.baseGrams / 100;
+    calories += ing.caloriesPer100g * ratio;
+    protein += ing.proteinPer100g * ratio;
+    carbs += ing.carbsPer100g * ratio;
+    fat += ing.fatPer100g * ratio;
   }
-  return calories > 0 ? (protein * 4) / calories : 0;
+  return { calories, protein, carbs, fat };
 }
 
-function calculateBaseCalories(recipe: Recipe): number {
-  return recipe.ingredients.reduce(
-    (sum, ing) => sum + (ing.caloriesPer100g * ing.baseGrams) / 100,
-    0
-  );
+function calcFitPenalty(
+  recipe: Recipe,
+  profile: UserProfile,
+  mealTarget?: MealTarget
+): number {
+  const base = calculateBaseMacros(recipe);
+  const proteinRatio = base.calories > 0 ? (base.protein * 4) / base.calories : 0;
+
+  let penalty = 0;
+
+  if (mealTarget && base.calories > 0) {
+    const rawScale = mealTarget.calories / base.calories;
+    const clampedScale = Math.min(3.0, Math.max(0.4, rawScale));
+
+    const scaledCal = base.calories * clampedScale;
+    const scaledPro = base.protein * clampedScale;
+    const scaledCarb = base.carbs * clampedScale;
+    const scaledFat = base.fat * clampedScale;
+
+    const calDev =
+      mealTarget.calories > 0
+        ? Math.abs(scaledCal - mealTarget.calories) / mealTarget.calories
+        : 0;
+    const proDev =
+      mealTarget.protein > 0
+        ? Math.abs(scaledPro - mealTarget.protein) / mealTarget.protein
+        : 0;
+    const carbDev =
+      mealTarget.carbs > 0
+        ? Math.abs(scaledCarb - mealTarget.carbs) / mealTarget.carbs
+        : 0;
+    const fatDev =
+      mealTarget.fat > 0
+        ? Math.abs(scaledFat - mealTarget.fat) / mealTarget.fat
+        : 0;
+
+    // Ağırlıklı makro sapma yüzdesi (düşük = daha iyi uyum)
+    const weightedDeviationPct =
+      (calDev * 0.4 + proDev * 0.2 + carbDev * 0.2 + fatDev * 0.2) * 100;
+
+    // Aşırı büyütme/küçültme yerine doğal porsiyona yakın tariflere hafif öncelik
+    const scalePenalty = Math.abs(rawScale - 1) * 6;
+    penalty += weightedDeviationPct + scalePenalty;
+  } else {
+    // mathPlan verilmemişse hedefe göre genel puanlama
+    if (profile.goal === "kas_kazanma") {
+      penalty -= proteinRatio * 40;
+    } else if (profile.goal === "kilo_verme") {
+      penalty -= proteinRatio * 25;
+      penalty += Math.max(0, base.calories - 350) * 0.03;
+    } else {
+      penalty -= recipe.nutritionTags.length * 2;
+      penalty -= proteinRatio * 15;
+    }
+  }
+
+  // Hastalık uyumluluk bonusu
+  for (const disease of profile.diseases) {
+    if (recipe.suitableFor.includes(disease)) penalty -= 3;
+  }
+
+  return penalty;
 }
 
 /**
  * Kullanıcının alerji ve hastalık bilgilerine göre uygun olmayan tarifleri
- * gerekçeleriyle birlikte eler ve her öğün için en uygun tarifi seçer.
+ * gerekçeleriyle birlikte eler ve her öğün için hedef kalori/makroya en yakın
+ * (sapma yüzdesi en düşük) tarifi seçer. variantOffset > 0 olduğunda sıradaki
+ * alternatif tarifleri döndürür.
  */
 export function filterRecipesForUser(
   recipes: Recipe[],
-  profile: UserProfile
+  profile: UserProfile,
+  mathPlan?: MathPlan,
+  variantOffset = 0
 ): FilterResult {
   const safeRecipes: Recipe[] = [];
   const excludedRecipes: ExcludedRecipe[] = [];
@@ -94,7 +162,7 @@ export function filterRecipesForUser(
     }
   }
 
-  // Her öğün için hedefe ve hastalıklara en uygun tarifi puanlayarak seç
+  // Her öğün için hedef kalori ve makroya en yakın tarifi (en düşük sapma %) seç
   const selectedByMeal: Record<MealType, Recipe | null> = {
     kahvalti: null,
     ogle: null,
@@ -111,35 +179,21 @@ export function filterRecipesForUser(
       continue;
     }
 
-    const scored = candidates
-      .map((recipe) => {
-        let score = 0;
+    const mealTarget = mathPlan?.mealTargets.find(
+      (mt) => mt.mealType === mealType
+    );
 
-        // Hastalık uyumluluk bonusu
-        for (const disease of profile.diseases) {
-          if (recipe.suitableFor.includes(disease)) score += 15;
-        }
+    const ranked = candidates
+      .map((recipe) => ({
+        recipe,
+        penalty: calcFitPenalty(recipe, profile, mealTarget),
+      }))
+      .sort((a, b) => a.penalty - b.penalty);
 
-        const proteinRatio = calculateBaseProteinRatio(recipe);
-        const baseCal = calculateBaseCalories(recipe);
-
-        // Hedef bazlı puanlama
-        if (profile.goal === "kas_kazanma") {
-          score += proteinRatio * 100;
-        } else if (profile.goal === "kilo_verme") {
-          score += proteinRatio * 60;
-          score += Math.max(0, 500 - baseCal) * 0.04;
-        } else {
-          // Form koruma: dengeli ve zengin içerik
-          score += recipe.nutritionTags.length * 4;
-          score += proteinRatio * 40;
-        }
-
-        return { recipe, score };
-      })
-      .sort((a, b) => b.score - a.score);
-
-    selectedByMeal[mealType] = scored[0].recipe;
+    const normalizedOffset =
+      ((Math.floor(variantOffset) % ranked.length) + ranked.length) %
+      ranked.length;
+    selectedByMeal[mealType] = ranked[normalizedOffset].recipe;
   }
 
   return {

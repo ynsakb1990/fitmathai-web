@@ -5,7 +5,9 @@ export interface UserProfile {
   age: number;
   weightKg: number;
   heightCm: number;
+  activityMultiplier?: number;
   goal?: 'lose' | 'maintain' | 'gain';
+  variant?: number;
   allergies?: string[]; // örn: ['laktoz', 'gluten', 'fındık', 'yumurta', 'deniz ürünü']
   conditions?: string[]; // örn: ['diyabet', 'hipertansiyon', 'kolesterol', 'çölyak', 'reflü']
 }
@@ -172,6 +174,7 @@ export function getProfileSignature(profile: UserProfile): string {
     profile.age,
     profile.weightKg,
     profile.heightCm,
+    profile.activityMultiplier ?? 1.35,
     profile.goal ?? 'maintain',
     allergies,
     conditions,
@@ -184,8 +187,8 @@ function estimateTargetCalories(profile: UserProfile): number {
       ? 10 * profile.weightKg + 6.25 * profile.heightCm - 5 * profile.age + 5
       : 10 * profile.weightKg + 6.25 * profile.heightCm - 5 * profile.age - 161;
 
-  const tdee = base * 1.35;
-  if (profile.goal === 'lose') return Math.round(tdee - 350);
+  const tdee = base * (profile.activityMultiplier ?? 1.35);
+  if (profile.goal === 'lose') return Math.round(tdee - 400);
   if (profile.goal === 'gain') return Math.round(tdee + 300);
   return Math.round(tdee);
 }
@@ -225,7 +228,7 @@ export function buildPersonalizedPlan(profile: UserProfile): DailyPlan[] {
   const workouts = filterWorkouts(profile);
 
   return DAYS.map((day, idx) => {
-    const offset = seed + idx * 7;
+    const offset = seed + (profile.variant ?? 0) * 5 + idx * 7;
     return {
       day,
       targetCalories,

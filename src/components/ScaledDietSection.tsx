@@ -9,6 +9,7 @@ interface ScaledDietSectionProps {
   profile: UserProfile;
   selectedDayIndex?: number;
   onSelectDay?: (index: number) => void;
+  onRefreshPlan?: () => void;
 }
 
 const MEAL_IMAGES: Record<string, string> = {
@@ -109,13 +110,14 @@ export function ScaledDietSection({
   profile,
   selectedDayIndex = 0,
   onSelectDay,
+  onRefreshPlan,
 }: ScaledDietSectionProps) {
   const signature = useMemo(() => getProfileSignature(profile), [profile]);
+  const variant = profile.variant ?? 0;
 
   const weeklyPlan = useMemo(
     () => buildPersonalizedPlan(profile),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [signature]
+    [profile]
   );
 
   const dayPlan = weeklyPlan[selectedDayIndex] ?? weeklyPlan[0];
@@ -129,7 +131,7 @@ export function ScaledDietSection({
   ];
 
   return (
-    <section key={signature} className="space-y-4">
+    <section key={`${signature}-v${variant}`} className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-lg font-semibold text-white">
@@ -137,12 +139,22 @@ export function ScaledDietSection({
           </h2>
           <p className="text-xs text-slate-400">
             {dayPlan.day} · Hedef: {dayPlan.targetCalories} kcal · Ölçek: {scaleFactor}x
+            {variant > 0 ? ` · Alternatif #${variant + 1}` : ''}
           </p>
         </div>
 
-        {onSelectDay && (
-          <div className="flex flex-wrap gap-1.5">
-            {weeklyPlan.map((item, idx) => (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {onRefreshPlan && (
+            <button
+              type="button"
+              onClick={onRefreshPlan}
+              className="px-2.5 py-1 rounded text-xs font-semibold border border-teal-400/60 bg-teal-500/20 hover:bg-teal-500/30 text-teal-100 transition mr-1"
+            >
+              ↻ Planı Yenile / Alternatif Getir
+            </button>
+          )}
+          {onSelectDay &&
+            weeklyPlan.map((item, idx) => (
               <button
                 key={item.day}
                 type="button"
@@ -156,8 +168,7 @@ export function ScaledDietSection({
                 {item.day.slice(0, 3)}
               </button>
             ))}
-          </div>
-        )}
+        </div>
       </div>
 
       {/* 7 Günlük Öne Çıkan Öğün + Spor Özet Kartları */}

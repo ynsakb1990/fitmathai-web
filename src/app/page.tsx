@@ -30,7 +30,14 @@ import {
   getProfileSignature,
   UserProfile as PlanEngineProfile,
 } from "@/lib/planEngine";
-import { Gender, MealType, Recipe, ScaledMeal, UserProfile } from "@/types";
+import {
+  ACTIVITY_OPTIONS,
+  Gender,
+  MealType,
+  Recipe,
+  ScaledMeal,
+  UserProfile,
+} from "@/types";
 import {
   Clock,
   Dumbbell,
@@ -183,8 +190,7 @@ function GenderAvatar({ gender }: { gender: Gender }) {
 
 export default function HomePage() {
   const [profile, setProfile] = useState<UserProfile>(INITIAL_PROFILE);
-  const [submittedProfile, setSubmittedProfile] =
-    useState<UserProfile>(INITIAL_PROFILE);
+  const [planVariant, setPlanVariant] = useState(0);
   const [selectedMeal, setSelectedMeal] = useState<ScaledMeal | null>(null);
   const [selectedExercise, setSelectedExercise] =
     useState<SelectedExerciseItem | null>(null);
@@ -195,7 +201,10 @@ export default function HomePage() {
 
   const handleClearHealth = () => {
     setProfile((prev) => ({ ...prev, allergies: [], diseases: [] }));
-    setSubmittedProfile((prev) => ({ ...prev, allergies: [], diseases: [] }));
+  };
+
+  const handleRefreshPlan = () => {
+    setPlanVariant((prev) => prev + 1);
   };
 
   useEffect(() => {
@@ -223,14 +232,11 @@ export default function HomePage() {
     };
   }, [selectedMeal, selectedExercise]);
 
-  const mathPlan = useMemo(
-    () => calculateMathPlan(submittedProfile),
-    [submittedProfile]
-  );
+  const mathPlan = useMemo(() => calculateMathPlan(profile), [profile]);
 
   const filterResult = useMemo(
-    () => filterRecipesForUser(RECIPES, submittedProfile),
-    [submittedProfile]
+    () => filterRecipesForUser(RECIPES, profile, mathPlan, planVariant),
+    [profile, mathPlan, planVariant]
   );
 
   const scalingResult = useMemo(
@@ -239,8 +245,8 @@ export default function HomePage() {
   );
 
   const workoutPlan = useMemo(
-    () => buildWorkoutPlan(submittedProfile, mathPlan),
-    [submittedProfile, mathPlan]
+    () => buildWorkoutPlan(profile, mathPlan),
+    [profile, mathPlan]
   );
 
   // Tek kaynak: formdaki alerji ve hastalık seçimlerini clinical evaluator ID'lerine eşle
@@ -314,21 +320,26 @@ export default function HomePage() {
       ibs: "ibs",
       gut: "gut",
     };
+    const activityMultiplier =
+      ACTIVITY_OPTIONS.find((opt) => opt.value === profile.activityLevel)
+        ?.multiplier ?? 1.55;
     return {
-      gender: submittedProfile.gender === "kadin" ? "female" : "male",
-      age: submittedProfile.age,
-      weightKg: submittedProfile.weightKg,
-      heightCm: submittedProfile.heightCm,
+      gender: profile.gender === "kadin" ? "female" : "male",
+      age: profile.age,
+      weightKg: profile.weightKg,
+      heightCm: profile.heightCm,
+      activityMultiplier,
       goal:
-        submittedProfile.goal === "kilo_verme"
+        profile.goal === "kilo_verme"
           ? "lose"
-          : submittedProfile.goal === "kas_kazanma"
+          : profile.goal === "kas_kazanma"
           ? "gain"
           : "maintain",
-      allergies: submittedProfile.allergies.map((a) => allergyMap[a] ?? a),
-      conditions: submittedProfile.diseases.map((d) => conditionMap[d] ?? d),
+      variant: planVariant,
+      allergies: profile.allergies.map((a) => allergyMap[a] ?? a),
+      conditions: profile.diseases.map((d) => conditionMap[d] ?? d),
     };
-  }, [submittedProfile]);
+  }, [profile, planVariant]);
 
   const profileSignature = useMemo(
     () => getProfileSignature(planEngineProfile),
@@ -438,8 +449,9 @@ export default function HomePage() {
     });
   }, [allEvaluatedRecipes, targetMealCaloriesByType]);
 
-  // Kişi değiştiğinde eski seçili gün, modal ve geçici durumları sıfırla
+  // Kişi değiştiğinde eski seçili gün, alternatif sıra, modal ve geçici durumları sıfırla
   useEffect(() => {
+    setPlanVariant(0);
     setSelectedDayIndex(0);
     setSelectedMeal(null);
     setSelectedExercise(null);
@@ -447,7 +459,6 @@ export default function HomePage() {
   }, [profileSignature]);
 
   const handleCalculate = () => {
-    setSubmittedProfile({ ...profile });
     setTimeout(() => {
       resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     }, 50);
@@ -518,6 +529,8 @@ export default function HomePage() {
             workoutPlan={workoutPlan}
             fallbackImageUrl={FALLBACK_RECIPE_IMAGE}
             fallbackExerciseImageUrl={FALLBACK_EXERCISE_IMAGE}
+            planVariant={planVariant}
+            onRefreshPlan={handleRefreshPlan}
             onSelectMeal={setSelectedMeal}
             onSelectExercise={setSelectedExercise}
           />
@@ -534,10 +547,11 @@ export default function HomePage() {
             </code>
           </div>
           <ScaledDietSection
-            key={`${profileSignature}-${selectedDayIndex}`}
+            key={`${profileSignature}-${selectedDayIndex}-v${planVariant}`}
             profile={planEngineProfile}
             selectedDayIndex={selectedDayIndex}
             onSelectDay={setSelectedDayIndex}
+            onRefreshPlan={handleRefreshPlan}
           />
         </section>
       </main>

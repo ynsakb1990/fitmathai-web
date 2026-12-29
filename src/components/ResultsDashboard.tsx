@@ -22,6 +22,7 @@ import {
   Flame,
   Info,
   Printer,
+  RefreshCw,
   Scale,
   ShieldCheck,
   ShieldX,
@@ -45,6 +46,8 @@ interface ResultsDashboardProps {
   workoutPlan: WorkoutPlan;
   fallbackImageUrl: string;
   fallbackExerciseImageUrl: string;
+  planVariant?: number;
+  onRefreshPlan?: () => void;
   onSelectMeal?: (meal: ScaledMeal) => void;
   onSelectExercise?: (item: SelectedExerciseItem) => void;
 }
@@ -58,6 +61,8 @@ export function ResultsDashboard({
   workoutPlan,
   fallbackImageUrl,
   fallbackExerciseImageUrl,
+  planVariant = 0,
+  onRefreshPlan,
   onSelectMeal,
   onSelectExercise,
 }: ResultsDashboardProps) {
@@ -439,12 +444,27 @@ export function ResultsDashboard({
               hazırlanış adımlarını açıp kapatabilirsiniz.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <div className="text-sm text-slate-600 font-medium">
               Toplam: <strong>{scalingResult.totals.calories} kcal</strong> ·{" "}
               {scalingResult.totals.protein}g P · {scalingResult.totals.carbs}g
               K · {scalingResult.totals.fat}g Y
             </div>
+            {onRefreshPlan && (
+              <button
+                type="button"
+                onClick={onRefreshPlan}
+                className="no-print inline-flex items-center gap-1.5 rounded-xl border border-emerald-600 bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Planı Yenile / Alternatif Getir
+                {planVariant > 0 && (
+                  <span className="ml-0.5 rounded-full bg-white/20 px-1.5 py-0.5 text-[10px]">
+                    #{planVariant + 1}
+                  </span>
+                )}
+              </button>
+            )}
             {scalingResult.meals.length > 0 && (
               <button
                 type="button"
@@ -483,7 +503,7 @@ export function ResultsDashboard({
             const isOpen = Boolean(openMeals[meal.mealType]);
             return (
               <article
-                key={meal.mealType}
+                key={`${meal.mealType}-${meal.recipe.id}`}
                 className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col print-break-inside-avoid transition"
               >
                 {/* Accordion Başlık Satırı */}
