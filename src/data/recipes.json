@@ -1,0 +1,642 @@
+[
+  {
+    "id": "kahvalti-yulaf-kasesi",
+    "name": "Lor Peynirli ve Yaban Mersinli Yulaf Kasesi",
+    "mealType": "kahvalti",
+    "description": "Lif ve protein oranı dengeli, güne tok başlatan pratik kahvaltı kasesi.",
+    "imageUrl": "/images/recipes/kahvalti-yulaf-kasesi.jpg",
+    "prepTimeMinutes": 10,
+    "baseServings": 1,
+    "allergens": ["gluten", "sut", "kuruyemis"],
+    "unsuitableFor": ["colyak", "laktoz_intoleransi"],
+    "suitableFor": ["hipertansiyon", "kolesterol", "diyabet"],
+    "nutritionTags": ["yuksek_lif", "dengeli_protein", "dusuk_sodyum"],
+    "ingredients": [
+      {
+        "name": "Yulaf ezmesi",
+        "baseGrams": 55,
+        "caloriesPer100g": 379,
+        "proteinPer100g": 13.2,
+        "carbsPer100g": 67.7,
+        "fatPer100g": 6.5
+      },
+      {
+        "name": "Yarım yağlı süt",
+        "baseGrams": 180,
+        "caloriesPer100g": 46,
+        "proteinPer100g": 3.3,
+        "carbsPer100g": 4.8,
+        "fatPer100g": 1.5
+      },
+      {
+        "name": "Lor peyniri (tuzsuz)",
+        "baseGrams": 60,
+        "caloriesPer100g": 98,
+        "proteinPer100g": 11.1,
+        "carbsPer100g": 3.4,
+        "fatPer100g": 4.3
+      },
+      {
+        "name": "Yaban mersini",
+        "baseGrams": 50,
+        "caloriesPer100g": 57,
+        "proteinPer100g": 0.7,
+        "carbsPer100g": 14.5,
+        "fatPer100g": 0.3
+      },
+      {
+        "name": "Ceviz içi",
+        "baseGrams": 12,
+        "caloriesPer100g": 654,
+        "proteinPer100g": 15.2,
+        "carbsPer100g": 13.7,
+        "fatPer100g": 65.2
+      }
+    ],
+    "steps": [
+      "Yulaf ezmesi ve yarım yağlı sütü küçük bir tencereye alıp orta ateşte 4-5 dakika koyulaşana kadar karıştırın.",
+      "Ocaktan alıp kaseye aktarın ve hafifçe ılımaya bırakın.",
+      "Üzerine tuzsuz lor peynirini ve yıkanmış yaban mersinlerini ekleyin.",
+      "İri doğranmış ceviz içiyle süsleyip servis edin."
+    ]
+  },
+  {
+    "id": "kahvalti-sebzeli-omlet",
+    "name": "Ispanaklı ve Domatesli Zeytinyağlı Omlet",
+    "mealType": "kahvalti",
+    "description": "Glutensiz ve süt ürünsüz, yüksek biyoyararlanımlı protein içeren hafif kahvaltı.",
+    "imageUrl": "/images/recipes/kahvalti-sebzeli-omlet.jpg",
+    "prepTimeMinutes": 12,
+    "baseServings": 1,
+    "allergens": ["yumurta"],
+    "unsuitableFor": ["kolesterol"],
+    "suitableFor": ["diyabet", "colyak", "laktoz_intoleransi", "hipertansiyon"],
+    "nutritionTags": ["glutensiz", "laktozsuz", "yuksek_protein", "dusuk_karb"],
+    "ingredients": [
+      {
+        "name": "Yumurta",
+        "baseGrams": 110,
+        "caloriesPer100g": 143,
+        "proteinPer100g": 12.6,
+        "carbsPer100g": 0.7,
+        "fatPer100g": 9.5
+      },
+      {
+        "name": "Taze ıspanak",
+        "baseGrams": 70,
+        "caloriesPer100g": 23,
+        "proteinPer100g": 2.9,
+        "carbsPer100g": 3.6,
+        "fatPer100g": 0.4
+      },
+      {
+        "name": "Domates",
+        "baseGrams": 90,
+        "caloriesPer100g": 18,
+        "proteinPer100g": 0.9,
+        "carbsPer100g": 3.9,
+        "fatPer100g": 0.2
+      },
+      {
+        "name": "Haşlanmış patates (yan garnitür)",
+        "baseGrams": 120,
+        "caloriesPer100g": 87,
+        "proteinPer100g": 1.9,
+        "carbsPer100g": 20.1,
+        "fatPer100g": 0.1
+      },
+      {
+        "name": "Sızma zeytinyağı",
+        "baseGrams": 10,
+        "caloriesPer100g": 884,
+        "proteinPer100g": 0.0,
+        "carbsPer100g": 0.0,
+        "fatPer100g": 100.0
+      }
+    ],
+    "steps": [
+      "Ispanağı iyice yıkayıp doğrayın, domatesi küp şeklinde kesin.",
+      "Yapışmaz tavada zeytinyağının yarısını ısıtın ve ıspanağı 2 dakika soteleyin.",
+      "Çırpılmış yumurtayı (tuz eklemeden veya çok az kekik/karabiberle) tavaya döküp kısık ateşte 3 dakika pişirin.",
+      "Kalan zeytinyağı ile dilimlenmiş haşlanmış patates ve domatesi yanında servis edin."
+    ]
+  },
+  {
+    "id": "kahvalti-nohut-avokado",
+    "name": "Karabuğdaylı Avokado ve Nohut Kahvaltı Tabağı",
+    "mealType": "kahvalti",
+    "description": "Tamamen bitkisel, glutensiz, sütsüz ve yumurtasız enerji dolu alternatif kahvaltı.",
+    "imageUrl": "/images/recipes/kahvalti-nohut-avokado.jpg",
+    "prepTimeMinutes": 10,
+    "baseServings": 1,
+    "allergens": [],
+    "unsuitableFor": [],
+    "suitableFor": ["diyabet", "hipertansiyon", "colyak", "laktoz_intoleransi", "kolesterol", "bobrek"],
+    "nutritionTags": ["alerjensiz", "vegan", "glutensiz", "dusuk_sodyum", "lif_zengini"],
+    "ingredients": [
+      {
+        "name": "Haşlanmış karabuğday",
+        "baseGrams": 130,
+        "caloriesPer100g": 92,
+        "proteinPer100g": 3.4,
+        "carbsPer100g": 19.9,
+        "fatPer100g": 0.6
+      },
+      {
+        "name": "Haşlanmış nohut",
+        "baseGrams": 80,
+        "caloriesPer100g": 164,
+        "proteinPer100g": 8.9,
+        "carbsPer100g": 27.4,
+        "fatPer100g": 2.6
+      },
+      {
+        "name": "Avokado",
+        "baseGrams": 65,
+        "caloriesPer100g": 160,
+        "proteinPer100g": 2.0,
+        "carbsPer100g": 8.5,
+        "fatPer100g": 14.7
+      },
+      {
+        "name": "Salatalık ve roka",
+        "baseGrams": 100,
+        "caloriesPer100g": 18,
+        "proteinPer100g": 1.2,
+        "carbsPer100g": 3.6,
+        "fatPer100g": 0.2
+      },
+      {
+        "name": "Limon suyu ve zeytinyağı",
+        "baseGrams": 8,
+        "caloriesPer100g": 663,
+        "proteinPer100g": 0.0,
+        "carbsPer100g": 2.0,
+        "fatPer100g": 75.0
+      }
+    ],
+    "steps": [
+      "Haşlanmış karabuğday ve nohudu geniş bir servis tabağına alın.",
+      "Avokadoyu dilimleyip çatalla hafifçe ezin ve üzerine limon suyu gezdirin.",
+      "Taze salatalık ve rokayı tabağın kenarına yerleştirin.",
+      "Zeytinyağı ve karabiber ile tatlandırarak hemen servis edin."
+    ]
+  },
+  {
+    "id": "ogle-tavuk-kinoa",
+    "name": "Izgara Tavuklu ve Sebzeli Kinoa Kasesi",
+    "mealType": "ogle",
+    "description": "Yüksek proteinli, glutensiz ve düşük glisemik indeksli sporcu öğle yemeği.",
+    "imageUrl": "/images/recipes/ogle-tavuk-kinoa.jpg",
+    "prepTimeMinutes": 25,
+    "baseServings": 1,
+    "allergens": [],
+    "unsuitableFor": ["bobrek"],
+    "suitableFor": ["diyabet", "hipertansiyon", "colyak", "laktoz_intoleransi", "kolesterol"],
+    "nutritionTags": ["yuksek_protein", "glutensiz", "dusuk_glisemik", "dusuk_sodyum"],
+    "ingredients": [
+      {
+        "name": "Tavuk göğsü (derisiz)",
+        "baseGrams": 140,
+        "caloriesPer100g": 120,
+        "proteinPer100g": 22.5,
+        "carbsPer100g": 0.0,
+        "fatPer100g": 2.6
+      },
+      {
+        "name": "Pişmiş kinoa",
+        "baseGrams": 170,
+        "caloriesPer100g": 120,
+        "proteinPer100g": 4.4,
+        "carbsPer100g": 21.3,
+        "fatPer100g": 1.9
+      },
+      {
+        "name": "Brokoli",
+        "baseGrams": 100,
+        "caloriesPer100g": 34,
+        "proteinPer100g": 2.8,
+        "carbsPer100g": 6.6,
+        "fatPer100g": 0.4
+      },
+      {
+        "name": "Kapya biber",
+        "baseGrams": 70,
+        "caloriesPer100g": 31,
+        "proteinPer100g": 1.0,
+        "carbsPer100g": 6.0,
+        "fatPer100g": 0.3
+      },
+      {
+        "name": "Sızma zeytinyağı",
+        "baseGrams": 12,
+        "caloriesPer100g": 884,
+        "proteinPer100g": 0.0,
+        "carbsPer100g": 0.0,
+        "fatPer100g": 100.0
+      }
+    ],
+    "steps": [
+      "Tavuk göğsünü ince şeritler halinde doğrayıp kekik, karabiber ve 1 çay kaşığı zeytinyağı ile marine edin.",
+      "Isıtılmış ızgara tavada tavukları her yüzü 3-4 dakika olacak şekilde pişirin.",
+      "Brokoli çiçeklerini ve doğranmış kapya biberi 5 dakika buharda yumuşatın.",
+      "Pişmiş kinoa tabanının üzerine tavuk ve sebzeleri dizip kalan zeytinyağı ile servis edin."
+    ]
+  },
+  {
+    "id": "ogle-mercimek-bulgur",
+    "name": "Zeytinyağlı Yeşil Mercimekli Bulgur Pilavı ve Cacık",
+    "mealType": "ogle",
+    "description": "Geleneksel Türk mutfağından lif açısından çok zengin, dengeli bitkisel-hayvansal öğün.",
+    "imageUrl": "/images/recipes/ogle-mercimek-bulgur.jpg",
+    "prepTimeMinutes": 30,
+    "baseServings": 1,
+    "allergens": ["gluten", "sut"],
+    "unsuitableFor": ["colyak", "laktoz_intoleransi"],
+    "suitableFor": ["diyabet", "hipertansiyon", "kolesterol"],
+    "nutritionTags": ["lif_zengini", "dusuk_glisemik", "ekonomik"],
+    "ingredients": [
+      {
+        "name": "Haşlanmış yeşil mercimek",
+        "baseGrams": 140,
+        "caloriesPer100g": 116,
+        "proteinPer100g": 9.0,
+        "carbsPer100g": 20.1,
+        "fatPer100g": 0.4
+      },
+      {
+        "name": "Pişmiş pilavlık bulgur",
+        "baseGrams": 160,
+        "caloriesPer100g": 83,
+        "proteinPer100g": 3.1,
+        "carbsPer100g": 18.6,
+        "fatPer100g": 0.2
+      },
+      {
+        "name": "Yoğurt (yarım yağlı)",
+        "baseGrams": 150,
+        "caloriesPer100g": 63,
+        "proteinPer100g": 5.3,
+        "carbsPer100g": 7.0,
+        "fatPer100g": 1.6
+      },
+      {
+        "name": "Salatalık ve dereotu",
+        "baseGrams": 100,
+        "caloriesPer100g": 16,
+        "proteinPer100g": 0.7,
+        "carbsPer100g": 3.6,
+        "fatPer100g": 0.1
+      },
+      {
+        "name": "Sızma zeytinyağı",
+        "baseGrams": 12,
+        "caloriesPer100g": 884,
+        "proteinPer100g": 0.0,
+        "carbsPer100g": 0.0,
+        "fatPer100g": 100.0
+      }
+    ],
+    "steps": [
+      "Haşlanmış yeşil mercimeği ve bulguru tencerede zeytinyağı ve nane ile hafifçe çevirin.",
+      "Üzerini geçecek kadar sıcak su ekleyip suyunu çekene kadar kısık ateşte pişirin.",
+      "Rendelenmiş salatalık, ince kıyılmış dereotu ve yoğurdu karıştırıp tuzsuz cacık hazırlayın.",
+      "Pilavı 5 dakika dinlendirdikten sonra yanında soğuk cacık ile servis edin."
+    ]
+  },
+  {
+    "id": "ogle-zeytinyagli-pirinc-nohut",
+    "name": "Zeytinyağlı Kabaklı Pirinç ve Nohut Tabağı",
+    "mealType": "ogle",
+    "description": "Düşük proteinli böbrek dostu ve tüm yaygın alerjenlerden arındırılmış öğle tabağı.",
+    "imageUrl": "/images/recipes/ogle-zeytinyagli-pirinc-nohut.jpg",
+    "prepTimeMinutes": 25,
+    "baseServings": 1,
+    "allergens": [],
+    "unsuitableFor": [],
+    "suitableFor": ["colyak", "laktoz_intoleransi", "hipertansiyon", "kolesterol", "bobrek"],
+    "nutritionTags": ["alerjensiz", "dusuk_sodyum", "bobrek_dostu", "glutensiz"],
+    "ingredients": [
+      {
+        "name": "Pişmiş basmati pirinç",
+        "baseGrams": 200,
+        "caloriesPer100g": 121,
+        "proteinPer100g": 3.5,
+        "carbsPer100g": 25.2,
+        "fatPer100g": 0.4
+      },
+      {
+        "name": "Kabak (sote)",
+        "baseGrams": 140,
+        "caloriesPer100g": 17,
+        "proteinPer100g": 1.2,
+        "carbsPer100g": 3.1,
+        "fatPer100g": 0.3
+      },
+      {
+        "name": "Haşlanmış nohut",
+        "baseGrams": 60,
+        "caloriesPer100g": 164,
+        "proteinPer100g": 8.9,
+        "carbsPer100g": 27.4,
+        "fatPer100g": 2.6
+      },
+      {
+        "name": "Havuç",
+        "baseGrams": 60,
+        "caloriesPer100g": 41,
+        "proteinPer100g": 0.9,
+        "carbsPer100g": 9.6,
+        "fatPer100g": 0.2
+      },
+      {
+        "name": "Sızma zeytinyağı",
+        "baseGrams": 15,
+        "caloriesPer100g": 884,
+        "proteinPer100g": 0.0,
+        "carbsPer100g": 0.0,
+        "fatPer100g": 100.0
+      }
+    ],
+    "steps": [
+      "Kabak ve havucu ince yarım ay şeklinde doğrayın.",
+      "Geniş tavada zeytinyağının yarısını ısıtıp sebzeleri yumuşayana kadar 6-7 dakika soteleyin.",
+      "Haşlanmış nohutları ekleyip nane ve karabiber ile harmanlayın.",
+      "Pişmiş basmati pirinç ile tabakta birleştirip kalan zeytinyağını gezdirin."
+    ]
+  },
+  {
+    "id": "aksam-firin-somon",
+    "name": "Fırında Somon ve Buharda Tatlı Patates",
+    "mealType": "aksam",
+    "description": "Omega-3 yağ asitleri açısından zengin, kalp ve damar dostu akşam öğünü.",
+    "imageUrl": "/images/recipes/aksam-firin-somon.jpg",
+    "prepTimeMinutes": 25,
+    "baseServings": 1,
+    "allergens": ["balik"],
+    "unsuitableFor": ["bobrek"],
+    "suitableFor": ["diyabet", "hipertansiyon", "colyak", "laktoz_intoleransi", "kolesterol"],
+    "nutritionTags": ["omega_3", "yuksek_protein", "glutensiz", "kalp_dostu"],
+    "ingredients": [
+      {
+        "name": "Somon fileto",
+        "baseGrams": 140,
+        "caloriesPer100g": 208,
+        "proteinPer100g": 20.4,
+        "carbsPer100g": 0.0,
+        "fatPer100g": 13.4
+      },
+      {
+        "name": "Tatlı patates (fırınlanmış)",
+        "baseGrams": 160,
+        "caloriesPer100g": 86,
+        "proteinPer100g": 1.6,
+        "carbsPer100g": 20.1,
+        "fatPer100g": 0.1
+      },
+      {
+        "name": "Kuşkonmaz veya taze fasulye",
+        "baseGrams": 110,
+        "caloriesPer100g": 31,
+        "proteinPer100g": 1.8,
+        "carbsPer100g": 7.0,
+        "fatPer100g": 0.1
+      },
+      {
+        "name": "Sızma zeytinyağı",
+        "baseGrams": 8,
+        "caloriesPer100g": 884,
+        "proteinPer100g": 0.0,
+        "carbsPer100g": 0.0,
+        "fatPer100g": 100.0
+      }
+    ],
+    "steps": [
+      "Fırını 200°C'ye ısıtın; yağlı kağıt serili tepsiye küp doğranmış tatlı patatesleri yerleştirip 10 dakika ön pişirme yapın.",
+      "Somon filetoyu limon dilimleri ve biberiye ile tepsiye alın, zeytinyağını üzerine gezdirin.",
+      "Taze fasulye veya kuşkonmazları yanına ekleyip 12-15 dakika daha fırınlayın.",
+      "Balık içi piştiğinde sıcak olarak servis edin."
+    ]
+  },
+  {
+    "id": "aksam-hindi-sebze-sote",
+    "name": "Sebzeli Hindi Sote ve Esmer Pirinç",
+    "mealType": "aksam",
+    "description": "Balık, süt, gluten ve yumurta içermeyen; yağsız proteinli akşam yemeği.",
+    "imageUrl": "/images/recipes/aksam-hindi-sebze-sote.jpg",
+    "prepTimeMinutes": 22,
+    "baseServings": 1,
+    "allergens": [],
+    "unsuitableFor": ["bobrek"],
+    "suitableFor": ["diyabet", "hipertansiyon", "colyak", "laktoz_intoleransi", "kolesterol"],
+    "nutritionTags": ["alerjensiz", "yuksek_protein", "dusuk_yag", "dusuk_sodyum"],
+    "ingredients": [
+      {
+        "name": "Hindi göğsü (kuşbaşı)",
+        "baseGrams": 140,
+        "caloriesPer100g": 114,
+        "proteinPer100g": 23.7,
+        "carbsPer100g": 0.0,
+        "fatPer100g": 1.7
+      },
+      {
+        "name": "Pişmiş esmer pirinç",
+        "baseGrams": 150,
+        "caloriesPer100g": 112,
+        "proteinPer100g": 2.3,
+        "carbsPer100g": 23.5,
+        "fatPer100g": 0.8
+      },
+      {
+        "name": "Mantar ve biber karışımı",
+        "baseGrams": 130,
+        "caloriesPer100g": 26,
+        "proteinPer100g": 2.2,
+        "carbsPer100g": 4.2,
+        "fatPer100g": 0.3
+      },
+      {
+        "name": "Sızma zeytinyağı",
+        "baseGrams": 12,
+        "caloriesPer100g": 884,
+        "proteinPer100g": 0.0,
+        "carbsPer100g": 0.0,
+        "fatPer100g": 100.0
+      }
+    ],
+    "steps": [
+      "Tavada zeytinyağını ısıtıp kuşbaşı hindi etlerini suyunu salıp çekene kadar yüksek ateşte mühürleyin.",
+      "Doğranmış mantar ve biberleri ekleyip 6 dakika daha soteleyin.",
+      "Kimyon, kekik ve karabiber ile tatlandırın.",
+      "Haşlanmış esmer pirinç eşliğinde sıcak servis edin."
+    ]
+  },
+  {
+    "id": "aksam-zeytinyagli-kuru-fasulye-kabak",
+    "name": "Fırınlanmış Sebzeli Kırmızı Mercimek Köftesi",
+    "mealType": "aksam",
+    "description": "Kızartmasız, alerjen dostu ve hafif protein profiline sahip bitkisel akşam öğünü.",
+    "imageUrl": "/images/recipes/aksam-zeytinyagli-kuru-fasulye-kabak.jpg",
+    "prepTimeMinutes": 30,
+    "baseServings": 1,
+    "allergens": [],
+    "unsuitableFor": [],
+    "suitableFor": ["diyabet", "hipertansiyon", "colyak", "laktoz_intoleransi", "kolesterol", "bobrek"],
+    "nutritionTags": ["alerjensiz", "vegan", "lif_zengini", "dusuk_sodyum"],
+    "ingredients": [
+      {
+        "name": "Haşlanmış kırmızı mercimek",
+        "baseGrams": 160,
+        "caloriesPer100g": 116,
+        "proteinPer100g": 9.0,
+        "carbsPer100g": 20.1,
+        "fatPer100g": 0.4
+      },
+      {
+        "name": "Pişmiş pirinç",
+        "baseGrams": 120,
+        "caloriesPer100g": 130,
+        "proteinPer100g": 2.7,
+        "carbsPer100g": 28.2,
+        "fatPer100g": 0.3
+      },
+      {
+        "name": "Marul ve mevsim salatası",
+        "baseGrams": 120,
+        "caloriesPer100g": 17,
+        "proteinPer100g": 1.2,
+        "carbsPer100g": 3.3,
+        "fatPer100g": 0.2
+      },
+      {
+        "name": "Sızma zeytinyağı",
+        "baseGrams": 12,
+        "caloriesPer100g": 884,
+        "proteinPer100g": 0.0,
+        "carbsPer100g": 0.0,
+        "fatPer100g": 100.0
+      }
+    ],
+    "steps": [
+      "Haşlanmış kırmızı mercimek ve pirinci bir kaba alıp çatalla ezin.",
+      "Kimyon, ince kıyılmış maydanoz ve zeytinyağının yarısını ekleyip yoğurun.",
+      "Küçük şekiller vererek 180°C fırında 12 dakika hafifçe pişirin.",
+      "Bol limonlu marul salatası ve kalan zeytinyağı ile servis edin."
+    ]
+  },
+  {
+    "id": "ara-elma-badem",
+    "name": "Tarçınlı Elma Dilimleri ve Çiğ Badem",
+    "mealType": "ara_ogun",
+    "description": "Kan şekerini dengede tutmaya yardımcı, pratik ve lifli ara öğün.",
+    "imageUrl": "/images/recipes/ara-elma-badem.jpg",
+    "prepTimeMinutes": 5,
+    "baseServings": 1,
+    "allergens": ["kuruyemis"],
+    "unsuitableFor": [],
+    "suitableFor": ["diyabet", "hipertansiyon", "colyak", "laktoz_intoleransi", "kolesterol", "bobrek"],
+    "nutritionTags": ["pratik", "dusuk_glisemik", "sutsuz", "glutensiz"],
+    "ingredients": [
+      {
+        "name": "Yeşil elma",
+        "baseGrams": 150,
+        "caloriesPer100g": 52,
+        "proteinPer100g": 0.3,
+        "carbsPer100g": 13.8,
+        "fatPer100g": 0.2
+      },
+      {
+        "name": "Çiğ badem",
+        "baseGrams": 18,
+        "caloriesPer100g": 579,
+        "proteinPer100g": 21.2,
+        "carbsPer100g": 21.6,
+        "fatPer100g": 49.9
+      }
+    ],
+    "steps": [
+      "Elmayı iyice yıkayıp çekirdeklerini çıkarın ve ince dilimler halinde kesin.",
+      "Üzerine yarım çay kaşığı toz tarçın serpin.",
+      "Yanında çiğ bademlerle birlikte tüketin."
+    ]
+  },
+  {
+    "id": "ara-kefir-muz-chia",
+    "name": "Chia Tohumlu Sade Kefir ve Muz Karışımı",
+    "mealType": "ara_ogun",
+    "description": "Probiyotik ve potasyum destekli, sindirimi kolay enerji ara öğünü.",
+    "imageUrl": "/images/recipes/ara-kefir-muz-chia.jpg",
+    "prepTimeMinutes": 5,
+    "baseServings": 1,
+    "allergens": ["sut"],
+    "unsuitableFor": ["laktoz_intoleransi", "bobrek"],
+    "suitableFor": ["hipertansiyon", "colyak", "kolesterol"],
+    "nutritionTags": ["probiyotik", "yuksek_protein", "glutensiz"],
+    "ingredients": [
+      {
+        "name": "Sade kefir",
+        "baseGrams": 200,
+        "caloriesPer100g": 43,
+        "proteinPer100g": 3.6,
+        "carbsPer100g": 4.7,
+        "fatPer100g": 1.0
+      },
+      {
+        "name": "Muz",
+        "baseGrams": 80,
+        "caloriesPer100g": 89,
+        "proteinPer100g": 1.1,
+        "carbsPer100g": 22.8,
+        "fatPer100g": 0.3
+      },
+      {
+        "name": "Chia tohumu",
+        "baseGrams": 10,
+        "caloriesPer100g": 486,
+        "proteinPer100g": 16.5,
+        "carbsPer100g": 42.1,
+        "fatPer100g": 30.7
+      }
+    ],
+    "steps": [
+      "Soğuk sade kefiri bardağa veya küçük bir kaseye alın.",
+      "Chia tohumlarını ekleyip 5 dakika şişmesini bekleyin.",
+      "Dilimlenmiş muzu üzerine ekleyip kaşıkla tüketin."
+    ]
+  },
+  {
+    "id": "ara-kavrulmus-nohut-meyve",
+    "name": "Fırınlanmış Nohut ve Taze Armut",
+    "mealType": "ara_ogun",
+    "description": "Kuruyemiş, süt, gluten ve yumurta içermeyen çıtır lifli ara öğün.",
+    "imageUrl": "/images/recipes/ara-kavrulmus-nohut-meyve.jpg",
+    "prepTimeMinutes": 5,
+    "baseServings": 1,
+    "allergens": [],
+    "unsuitableFor": [],
+    "suitableFor": ["diyabet", "hipertansiyon", "colyak", "laktoz_intoleransi", "kolesterol", "bobrek"],
+    "nutritionTags": ["alerjensiz", "vegan", "glutensiz", "dusuk_sodyum"],
+    "ingredients": [
+      {
+        "name": "Taze armut",
+        "baseGrams": 150,
+        "caloriesPer100g": 57,
+        "proteinPer100g": 0.4,
+        "carbsPer100g": 15.2,
+        "fatPer100g": 0.1
+      },
+      {
+        "name": "Tuzsuz sarı leblebi / fırın nohut",
+        "baseGrams": 30,
+        "caloriesPer100g": 364,
+        "proteinPer100g": 19.3,
+        "carbsPer100g": 60.6,
+        "fatPer100g": 6.0
+      }
+    ],
+    "steps": [
+      "Armudu yıkayıp dilimleyin.",
+      "Yanında tuzsuz sarı leblebi veya evde fırınlanmış nohut porsiyonu ile birlikte tüketin."
+    ]
+  }
+]

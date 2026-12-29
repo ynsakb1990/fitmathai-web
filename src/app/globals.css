@@ -1,0 +1,102 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-slate-50 text-slate-900 antialiased;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: white !important;
+  }
+  .print-break-inside-avoid {
+    break-inside: avoid;
+  }
+}
+
+/* ExerciseMotionLab global @keyframes */
+@keyframes labCardioArm {
+  0%, 100% { transform: rotate(-34deg); }
+  50% { transform: rotate(36deg); }
+}
+
+@keyframes labCardioLeg {
+  0%, 100% { transform: rotate(30deg); }
+  50% { transform: rotate(-32deg); }
+}
+
+@keyframes labCardioTrack {
+  0% { transform: translateX(0px); }
+  100% { transform: translateX(-48px); }
+}
+
+@keyframes labSquatDrop {
+  0%, 100% { transform: translateY(0px); }
+  55% { transform: translateY(34px); }
+}
+
+@keyframes labSquatKnee {
+  0%, 100% { transform: rotate(0deg); }
+  55% { transform: rotate(38deg); }
+}
+
+@keyframes labDipsTorso {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(24px); }
+}
+
+@keyframes labDipsElbow {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(42deg); }
+}
+
+@keyframes labCalfRise {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-14px); }
+}
+
+/* IT-Dimension stüdyo: hafif, abartısız nefes / tempo geçişi */
+@keyframes studioBreath {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  50% { transform: translateY(-4px) scale(1.016); }
+}
+
+@keyframes studioHalo {
+  0%, 100% { opacity: 0.32; transform: scale(0.96); }
+  50% { opacity: 0.56; transform: scale(1.04); }
+}
+
+.studio-breath {
+  animation: studioBreath 3.2s ease-in-out infinite;
+  transform-origin: bottom center;
+}
+
+.studio-halo {
+  animation: studioHalo 3.2s ease-in-out infinite;
+}
+
+.lab-paused,
+.lab-paused * {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lab-cardio-arm,
+  .lab-cardio-leg,
+  .lab-cardio-track,
+  .lab-squat-drop,
+  .lab-squat-knee,
+  .lab-dips-torso,
+  .lab-dips-elbow,
+  .lab-calf-rise,
+  .studio-breath,
+  .studio-halo {
+    animation: none !important;
+  }
+}

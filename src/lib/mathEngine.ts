@@ -1,0 +1,216 @@
+import {
+  ACTIVITY_OPTIONS,
+  FormulaStep,
+  MathPlan,
+  MealTarget,
+  MealType,
+  MEAL_LABELS,
+  UserProfile,
+} from "@/types";
+
+const MEAL_SHARES: { mealType: MealType; share: number }[] = [
+  { mealType: "kahvalti", share: 0.25 },
+  { mealType: "ogle", share: 0.35 },
+  { mealType: "aksam", share: 0.3 },
+  { mealType: "ara_ogun", share: 0.1 },
+];
+
+function round1(val: number): number {
+  return Math.round(val * 10) / 10;
+}
+
+function classifyBmi(bmi: number): string {
+  if (bmi < 18.5) return "Zayıf";
+  if (bmi < 25) return "Normal";
+  if (bmi < 30) return "Fazla Kilolu";
+  if (bmi < 35) return "Obez (1. Derece)";
+  return "Obez (2. Derece ve üzeri)";
+}
+
+/**
+ * Mifflin-St Jeor denklemi, TDEE, hedef kalorisi, makro oranları
+ * ve günlük öğün dağılımını hesaplar.
+ */
+export function calculateMathPlan(profile: UserProfile): MathPlan {
+  const heightM = profile.heightCm / 100;
+  const bmi = round1(profile.weightKg / (heightM * heightM));
+  const bmiCategory = classifyBmi(bmi);
+
+  // 1) Bazal Metabolizma Hızı (BMH) - Mifflin-St Jeor
+  const genderConstant = profile.gender === "erkek" ? 5 : -161;
+  const rawBmr =
+    10 * profile.weightKg +
+    6.25 * profile.heightCm -
+    5 * profile.age +
+    genderConstant;
+  const bmr = Math.round(rawBmr);
+
+  // 2) Toplam Günlük Enerji Harcaması (TDEE)
+  const activity =
+    ACTIVITY_OPTIONS.find((opt) => opt.value === profile.activityLevel) ??
+    ACTIVITY_OPTIONS[2];
+  const activityMultiplier = activity.multiplier;
+  const tdee = Math.round(bmr * activityMultiplier);
+
+  // 3) Hedefe göre kalori ayarı
+  let goalAdjustment = 0;
+  if (profile.goal === "kilo_verme") goalAdjustment = -400;
+  else if (profile.goal === "kas_kazanma") goalAdjustment = 300;
+
+  const minSafeCalories = profile.gender === "erkek" ? 1500 : 1200;
+  let targetCalories = tdee + goalAdjustment;
+  let safetyNote: string | null = null;
+
+  if (targetCalories < minSafeCalories) {
+    safetyNote = `Güvenli alt sınır uygulandı: Hesaplanan ${targetCalories} kcal değeri ${minSafeCalories} kcal sınırına yükseltildi.`;
+    targetCalories = minSafeCalories;
+  }
+
+  // 4) Makro yüzdelerinin hedef ve hastalıklara göre belirlenmesi
+  let carbsPct = 45;
+  let proteinPct = 25;
+  let fatPct = 30;
+
+  if (profile.goal === "kilo_verme") {
+    carbsPct = 40;
+    proteinPct = 30;
+    fatPct = 30;
+  } else if (profile.goal === "kas_kazanma") {
+    carbsPct = 45;
+    proteinPct = 30;
+    fatPct = 25;
+  }
+
+  const diseaseNotes: string[] = [];
+  let sodiumLimitMg = 2300;
+
+  if (profile.diseases.includes("diyabet")) {
+    carbsPct = 35;
+    proteinPct = 30;
+    fatPct = 35;
+    diseaseNotes.push(
+      "Diyabet: Karbonhidrat oranı %35 ile dengelendi ve düşük glisemik indeksli tarifler önceliklendirildi."
+    );
+  }
+
+  if (profile.diseases.includes("kolesterol")) {
+    fatPct = Math.min(fatPct, 25);
+    carbsPct = 100 - proteinPct - fatPct;
+    diseaseNotes.push(
+      "Yüksek Kolesterol: Toplam yağ oranı %25 ile sınırlandırıldı, yüksek kolesterollü içerikler elendi."
+    );
+  }
+
+  if (profile.diseases.includes("hipertansiyon")) {
+    sodiumLimitMg = 1500;
+    diseaseNotes.push(
+      "Hipertansiyon: Günlük sodyum hedefi 1500 mg altında tutuldu; tuzsuz tarifler önerildi."
+    );
+  }
+
+  if (profile.diseases.includes("bobrek")) {
+    proteinPct = 15;
+    fatPct = 30;
+    carbsPct = 55;
+    sodiumLimitMg = Math.min(sodiumLimitMg, 1500);
+    diseaseNotes.push(
+      "Böbrek Rahatsızlığı: Protein oranı %15 ile sınırlandırıldı, yüksek proteinli tarifler filtrelendi."
+    );
+  }
+
+  if (profile.diseases.includes("colyak")) {
+    diseaseNotes.push(
+      "Çölyak: Gluten içeren tüm tarifler otomatik olarak elendi."
+    );
+  }
+
+  if (profile.diseases.includes("laktoz_intoleransi")) {
+    diseaseNotes.push(
+      "Laktoz İntoleransı: Süt ve laktoz içeren tarifler otomatik olarak elendi."
+    );
+  }
+
+  // 5) Gram cinsinden makro hedefleri (P=4 kcal/g, K=4 kcal/g, Y=9 kcal/g)
+  const targetProtein = Math.round((targetCalories * (proteinPct / 100)) / 4);
+  const targetCarbs = Math.round((targetCalories * (carbsPct / 100)) / 4);
+  const targetFat = Math.round((targetCalories * (fatPct / 100)) / 9);
+
+  // 6) Su ihtiyacı (kilo başına 33 mL)
+  const waterLiters = round1((profile.weightKg * 33) / 1000);
+
+  // 7) Öğün bazlı enerji ve makro hedefleri
+  const mealTargets: MealTarget[] = MEAL_SHARES.map(({ mealType, share }) => ({
+    mealType,
+    label: MEAL_LABELS[mealType],
+    sharePercent: Math.round(share * 100),
+    calories: Math.round(targetCalories * share),
+    protein: Math.round(targetProtein * share),
+    carbs: Math.round(targetCarbs * share),
+    fat: Math.round(targetFat * share),
+  }));
+
+  // 8) Jüri sunumu için adım adım matematik formülleri
+  const formulaSteps: FormulaStep[] = [
+    {
+      title: "1. Vücut Kitle İndeksi (BMİ)",
+      formula: "BMİ = Kilo (kg) / [Boy (m)]²",
+      substitution: `${profile.weightKg} / (${heightM.toFixed(2)})²`,
+      result: `${bmi} kg/m² (${bmiCategory})`,
+    },
+    {
+      title: "2. Bazal Metabolizma Hızı (Mifflin-St Jeor)",
+      formula: `BMH = 10×Kilo + 6,25×Boy - 5×Yaş ${
+        profile.gender === "erkek" ? "+ 5" : "- 161"
+      }`,
+      substitution: `10×${profile.weightKg} + 6,25×${profile.heightCm} - 5×${profile.age} ${
+        profile.gender === "erkek" ? "+ 5" : "- 161"
+      }`,
+      result: `${bmr} kcal/gün`,
+    },
+    {
+      title: "3. Günlük Toplam Enerji Harcaması (TDEE)",
+      formula: "TDEE = BMH × Aktivite Çarpanı",
+      substitution: `${bmr} × ${activityMultiplier}`,
+      result: `${tdee} kcal/gün`,
+    },
+    {
+      title: "4. Hedef Günlük Kalori",
+      formula: "Hedef Kalori = TDEE + Hedef Ayarı",
+      substitution: `${tdee} ${goalAdjustment >= 0 ? "+" : ""} ${goalAdjustment}`,
+      result: `${targetCalories} kcal/gün`,
+    },
+    {
+      title: "5. Makro Gramaj Dönüşümü",
+      formula: "Protein/Karb = (Kalori × %) / 4  |  Yağ = (Kalori × %) / 9",
+      substitution: `P:%${proteinPct} | K:%${carbsPct} | Y:%${fatPct}`,
+      result: `${targetProtein}g P · ${targetCarbs}g K · ${targetFat}g Y`,
+    },
+  ];
+
+  return {
+    bmi,
+    bmiCategory,
+    bmr,
+    activityMultiplier,
+    tdee,
+    goalAdjustment,
+    targetCalories,
+    safetyNote,
+    macroRatios: {
+      proteinPct,
+      carbsPct,
+      fatPct,
+    },
+    targetMacros: {
+      calories: targetCalories,
+      protein: targetProtein,
+      carbs: targetCarbs,
+      fat: targetFat,
+    },
+    waterLiters,
+    sodiumLimitMg,
+    mealTargets,
+    diseaseNotes,
+    formulaSteps,
+  };
+}

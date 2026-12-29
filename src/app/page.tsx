@@ -1,0 +1,594 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import recipesData from "@/data/recipes.json";
+import { DisclaimerBanner } from "@/components/DisclaimerBanner";
+import { ExerciseMotionLab } from "@/components/ExerciseMotionLab";
+import { ScaledDietSection } from "@/components/ScaledDietSection";
+import { UserForm } from "@/components/UserForm";
+import {
+  ResultsDashboard,
+  SelectedExerciseItem,
+} from "@/components/ResultsDashboard";
+import { calculateMathPlan } from "@/lib/mathEngine";
+import { filterRecipesForUser } from "@/lib/filterEngine";
+import { scaleMealPlan } from "@/lib/scalingEngine";
+import { buildWorkoutPlan } from "@/lib/workoutEngine";
+import {
+  getProfileSignature,
+  UserProfile as PlanEngineProfile,
+} from "@/lib/planEngine";
+import { Gender, Recipe, ScaledMeal, UserProfile } from "@/types";
+import {
+  Clock,
+  Dumbbell,
+  FlaskConical,
+  ShieldCheck,
+  Sparkles,
+  X,
+} from "lucide-react";
+
+const INITIAL_PROFILE: UserProfile = {
+  heightCm: 170,
+  weightKg: 68,
+  age: 17,
+  gender: "kadin",
+  activityLevel: "orta",
+  goal: "form_koruma",
+  allergies: [],
+  diseases: [],
+};
+
+const RECIPES: Recipe[] = recipesData as Recipe[];
+const FALLBACK_RECIPE_IMAGE = "/images/recipes/fallback.jpg";
+const FALLBACK_EXERCISE_IMAGE = "/images/exercises/fallback.svg";
+
+/**
+ * Cinsiyete göre public/avatars/male.png veya public/avatars/female.png görselini yükler.
+ * Görsel henüz eklenmemişse veya yüklenemezse tam boy, beyaz arka planlı, açık gri
+ * tişört/eşofmanlı ve koyu ayakkabılı 3D görünümlü yedek (fallback) SVG manken gösterir.
+ */
+function GenderAvatar({ gender }: { gender: Gender }) {
+  const isFemale = gender === "kadin";
+  const imageSrc = isFemale ? "/avatars/female.png" : "/avatars/male.png";
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [gender, imageSrc]);
+
+  return (
+    <div className="w-full h-full flex flex-col items-center justify-between rounded-2xl bg-white border border-slate-200 p-4 shadow-inner">
+      <span
+        className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold border ${
+          isFemale
+            ? "bg-rose-50 text-rose-700 border-rose-200"
+            : "bg-sky-50 text-sky-700 border-sky-200"
+        }`}
+      >
+        {isFemale ? "Kadın Profili" : "Erkek Profili"}
+      </span>
+
+      <div className="relative w-full max-w-[230px] h-[340px] sm:h-[390px] flex items-center justify-center bg-white my-2">
+        {!imgFailed ? (
+          <img
+            key={gender}
+            src={imageSrc}
+            alt={isFemale ? "Kadın 3D profil mankeni" : "Erkek 3D profil mankeni"}
+            onError={() => setImgFailed(true)}
+            className="w-full h-full object-contain object-bottom drop-shadow-sm"
+          />
+        ) : (
+          <div className="w-full h-full rounded-xl border border-dashed border-slate-300 bg-slate-50 flex flex-col items-center justify-center text-center p-4 text-slate-500 text-xs">
+            <span className="font-semibold text-slate-700">
+              {isFemale ? "Kadın Profil Görseli" : "Erkek Profil Görseli"}
+            </span>
+            <span className="mt-1">Görsel yüklenemedi</span>
+          </div>
+        )}
+      </div>
+
+      <p className="text-[11px] text-slate-400 text-center leading-snug">
+        {isFemale ? "Kadın tam boy profil" : "Erkek tam boy profil"}
+      </p>
+    </div>
+  );
+}
+
+export default function HomePage() {
+  const [profile, setProfile] = useState<UserProfile>(INITIAL_PROFILE);
+  const [submittedProfile, setSubmittedProfile] =
+    useState<UserProfile>(INITIAL_PROFILE);
+  const [selectedMeal, setSelectedMeal] = useState<ScaledMeal | null>(null);
+  const [selectedExercise, setSelectedExercise] =
+    useState<SelectedExerciseItem | null>(null);
+  const [modalPaused, setModalPaused] = useState(false);
+  const [selectedDayIndex, setSelectedDayIndex] = useState(0);
+  const resultsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setModalPaused(false);
+  }, [selectedExercise]);
+
+  // Lightbox açıkken ESC ile kapatma ve arka plan kaydırmasını kilitleme
+  useEffect(() => {
+    if (!selectedMeal && !selectedExercise) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setSelectedMeal(null);
+        setSelectedExercise(null);
+      }
+    };
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [selectedMeal, selectedExercise]);
+
+  const mathPlan = useMemo(
+    () => calculateMathPlan(submittedProfile),
+    [submittedProfile]
+  );
+
+  const filterResult = useMemo(
+    () => filterRecipesForUser(RECIPES, submittedProfile),
+    [submittedProfile]
+  );
+
+  const scalingResult = useMemo(
+    () => scaleMealPlan(filterResult.selectedByMeal, mathPlan),
+    [filterResult.selectedByMeal, mathPlan]
+  );
+
+  const workoutPlan = useMemo(
+    () => buildWorkoutPlan(submittedProfile, mathPlan),
+    [submittedProfile, mathPlan]
+  );
+
+  // Hash tabanlı deterministik 7 günlük kişiselleştirilmiş plan (planEngine.ts)
+  const planEngineProfile: PlanEngineProfile = useMemo(() => {
+    const allergyMap: Record<string, string> = {
+      gluten: "gluten",
+      sut: "laktoz",
+      yumurta: "yumurta",
+      kuruyemis: "kuruyemiş",
+      balik: "deniz ürünü",
+      soya: "soya",
+    };
+    const conditionMap: Record<string, string> = {
+      diyabet: "diyabet",
+      hipertansiyon: "hipertansiyon",
+      colyak: "çölyak",
+      laktoz_intoleransi: "laktoz",
+      kolesterol: "kolesterol",
+      bobrek: "bobrek",
+    };
+    return {
+      gender: submittedProfile.gender === "kadin" ? "female" : "male",
+      age: submittedProfile.age,
+      weightKg: submittedProfile.weightKg,
+      heightCm: submittedProfile.heightCm,
+      goal:
+        submittedProfile.goal === "kilo_verme"
+          ? "lose"
+          : submittedProfile.goal === "kas_kazanma"
+          ? "gain"
+          : "maintain",
+      allergies: submittedProfile.allergies.map((a) => allergyMap[a] ?? a),
+      conditions: submittedProfile.diseases.map((d) => conditionMap[d] ?? d),
+    };
+  }, [submittedProfile]);
+
+  const profileSignature = useMemo(
+    () => getProfileSignature(planEngineProfile),
+    [planEngineProfile]
+  );
+
+  // Kişi değiştiğinde eski seçili gün, modal ve geçici durumları sıfırla
+  useEffect(() => {
+    setSelectedDayIndex(0);
+    setSelectedMeal(null);
+    setSelectedExercise(null);
+    setModalPaused(false);
+  }, [profileSignature]);
+
+  const handleCalculate = () => {
+    setSubmittedProfile({ ...profile });
+    setTimeout(() => {
+      resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 50);
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      <DisclaimerBanner />
+
+      {/* Hero Başlık */}
+      <header className="bg-gradient-to-b from-emerald-900 via-emerald-800 to-teal-800 text-white py-10 px-4">
+        <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="space-y-2.5 max-w-2xl">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 border border-white/20 px-3 py-1 text-xs font-semibold tracking-wide">
+              <FlaskConical className="h-3.5 w-3.5" />
+              TÜBİTAK 2204-A Lise Öğrencileri Araştırma Projesi
+            </span>
+            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
+              Matematik Destekli Kişisel Diyet, Tarif ve Spor Platformu
+            </h1>
+            <p className="text-emerald-100 text-sm sm:text-base leading-relaxed">
+              Mifflin-St Jeor kalori modeli, alerji ve hastalık filtreleme
+              algoritması, dinamik gramaj ölçekleme ve matematik sapma analizi
+              ile kişiselleştirilmiş günlük plan oluşturun.
+            </p>
+          </div>
+          <div className="hidden md:flex items-center gap-2 rounded-2xl bg-white/10 border border-white/20 px-4 py-3 text-sm">
+            <Sparkles className="h-5 w-5 text-emerald-300 shrink-0" />
+            <div>
+              <div className="font-bold">{RECIPES.length} Örnek Tarif</div>
+              <div className="text-xs text-emerald-200">
+                Alerji & hastalık etiketli veri seti
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Ana İçerik */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-8 space-y-10">
+        <UserForm
+          profile={profile}
+          avatar={
+            <GenderAvatar key={profile.gender} gender={profile.gender} />
+          }
+          onChange={setProfile}
+          onSubmit={handleCalculate}
+        />
+
+        <div ref={resultsRef} className="scroll-mt-20">
+          <ResultsDashboard
+            key={profileSignature}
+            profileSignature={profileSignature}
+            gender={profile.gender}
+            mathPlan={mathPlan}
+            filterResult={filterResult}
+            scalingResult={scalingResult}
+            workoutPlan={workoutPlan}
+            fallbackImageUrl={FALLBACK_RECIPE_IMAGE}
+            fallbackExerciseImageUrl={FALLBACK_EXERCISE_IMAGE}
+            onSelectMeal={setSelectedMeal}
+            onSelectExercise={setSelectedExercise}
+          />
+        </div>
+
+        {/* Profil İmzasına Göre Deterministik 7 Günlük Ölçeklenmiş Plan (ScaledDietSection) */}
+        <section className="rounded-2xl bg-[#191A22] border border-white/10 p-6 shadow-md space-y-4 print-break-inside-avoid">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 border-b border-white/10 pb-3">
+            <span className="text-xs font-medium text-slate-300">
+              7 Günlük Profil İmzası (FNV-1a hash ile otomatik ölçekleme)
+            </span>
+            <code className="text-[11px] font-mono bg-white/5 border border-white/10 text-teal-200 rounded-lg px-2.5 py-1 break-all">
+              İmza: {profileSignature}
+            </code>
+          </div>
+          <ScaledDietSection
+            key={`${profileSignature}-${selectedDayIndex}`}
+            profile={planEngineProfile}
+            selectedDayIndex={selectedDayIndex}
+            onSelectDay={setSelectedDayIndex}
+          />
+        </section>
+      </main>
+
+      {/* Tarif Görseli Lightbox Modalı */}
+      {selectedMeal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="recipe-lightbox-title"
+          onClick={() => setSelectedMeal(null)}
+          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 sm:p-6 overflow-y-auto"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-2xl border border-slate-200 my-auto"
+          >
+            {/* Kapat Butonu (kaydırırken sağ üstte sabit kalır) */}
+            <div className="sticky top-0 z-20 flex justify-end h-0 overflow-visible">
+              <button
+                type="button"
+                onClick={() => setSelectedMeal(null)}
+                aria-label="Modalı kapat"
+                className="m-3 inline-flex items-center justify-center h-9 w-9 rounded-full bg-slate-900/80 hover:bg-slate-900 text-white shadow-md transition backdrop-blur-sm"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Büyük Görsel */}
+            <div className="relative w-full bg-slate-100">
+              <img
+                src={selectedMeal.recipe.imageUrl || FALLBACK_RECIPE_IMAGE}
+                alt={selectedMeal.recipe.name}
+                onError={(e) => {
+                  const img = e.currentTarget;
+                  if (!img.dataset.fallbackApplied) {
+                    img.dataset.fallbackApplied = "true";
+                    img.src = FALLBACK_RECIPE_IMAGE;
+                  }
+                }}
+                className="w-full max-h-[55vh] object-cover"
+              />
+            </div>
+
+            {/* İçerik */}
+            <div className="p-6 space-y-6">
+              {/* Başlık ve Özet */}
+              <div className="space-y-3 border-b border-slate-100 pb-4">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                  <span className="inline-flex items-center rounded-full bg-emerald-100 text-emerald-800 px-3 py-1">
+                    {selectedMeal.label} · %{selectedMeal.target.sharePercent}
+                  </span>
+                  <span className="inline-flex items-center rounded-full bg-sky-100 text-sky-800 px-3 py-1">
+                    Ölçek Çarpanı: ×{selectedMeal.appliedScaleFactor}
+                  </span>
+                  <span className="inline-flex items-center rounded-full bg-orange-100 text-orange-800 px-3 py-1">
+                    {selectedMeal.actualMacros.calories} kcal (Hedef:{" "}
+                    {selectedMeal.target.calories} kcal)
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 text-slate-700 px-3 py-1">
+                    <Clock className="h-3.5 w-3.5" />
+                    {selectedMeal.recipe.prepTimeMinutes} dk
+                  </span>
+                </div>
+
+                <h3
+                  id="recipe-lightbox-title"
+                  className="text-2xl font-bold text-slate-900"
+                >
+                  {selectedMeal.recipe.name}
+                </h3>
+                <p className="text-sm text-slate-600">
+                  {selectedMeal.recipe.description}
+                </p>
+
+                <div className="grid grid-cols-3 gap-3 pt-1 text-center">
+                  <div className="rounded-xl bg-emerald-50 border border-emerald-200 py-2">
+                    <div className="text-xs text-emerald-700">Protein</div>
+                    <div className="text-sm font-bold text-emerald-900">
+                      {selectedMeal.actualMacros.protein} g
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-sky-50 border border-sky-200 py-2">
+                    <div className="text-xs text-sky-700">Karbonhidrat</div>
+                    <div className="text-sm font-bold text-sky-900">
+                      {selectedMeal.actualMacros.carbs} g
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-amber-50 border border-amber-200 py-2">
+                    <div className="text-xs text-amber-700">Yağ</div>
+                    <div className="text-sm font-bold text-amber-900">
+                      {selectedMeal.actualMacros.fat} g
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Ölçeklenmiş Malzeme Gramajları */}
+              <div>
+                <h4 className="text-base font-bold text-slate-900 mb-2.5">
+                  Ölçeklenmiş Malzeme Gramajları
+                </h4>
+                <ul className="divide-y divide-slate-100 text-sm rounded-xl border border-slate-200 px-4 bg-slate-50/50">
+                  {selectedMeal.scaledIngredients.map((ing) => (
+                    <li
+                      key={ing.name}
+                      className="py-2 flex items-center justify-between gap-2"
+                    >
+                      <span className="text-slate-700">{ing.name}</span>
+                      <span className="text-right shrink-0">
+                        <span className="text-xs text-slate-400 line-through mr-2">
+                          {ing.baseGrams} g
+                        </span>
+                        <span className="font-bold text-slate-900">
+                          {ing.roundedGrams} g
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {selectedMeal.scaleClamped && (
+                  <p className="text-xs text-amber-700 mt-2">
+                    * Gerçekçi porsiyon boyutları için ölçek çarpanı güvenli
+                    aralıkta (×0.4 – ×3.0) sınırlandı.
+                  </p>
+                )}
+              </div>
+
+              {/* Hazırlanış Adımları */}
+              <div>
+                <h4 className="text-base font-bold text-slate-900 mb-2.5">
+                  Hazırlanış Adımları
+                </h4>
+                <ol className="space-y-2 text-sm text-slate-700 list-decimal list-inside">
+                  {selectedMeal.recipe.steps.map((step, i) => (
+                    <li key={i} className="leading-relaxed">
+                      {step}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+
+              {/* Alt Bilgi & Kapat */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-slate-100 text-xs text-slate-500">
+                <span className="inline-flex items-center gap-1.5 text-emerald-700 font-medium">
+                  <ShieldCheck className="h-4 w-4" />
+                  Kısıtlarınıza Uygun · Öğün Sapması: %
+                  {selectedMeal.calorieDeviationPct}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedMeal(null)}
+                  className="rounded-xl bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 text-sm font-medium transition"
+                >
+                  Kapat (ESC)
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Egzersiz Stüdyo Büyütme Modalı (#191A22 IT-Dimension estetiği) */}
+      {selectedExercise && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="exercise-lightbox-title"
+          onClick={() => setSelectedExercise(null)}
+          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4 sm:p-6 overflow-y-auto"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl bg-[#191A22] text-slate-100 shadow-[0_24px_80px_rgba(0,0,0,0.65),inset_0_1px_28px_rgba(255,255,255,0.04)] border border-white/10 my-auto"
+          >
+            {/* Kapat Butonu */}
+            <div className="sticky top-0 z-20 flex justify-end h-0 overflow-visible">
+              <button
+                type="button"
+                onClick={() => setSelectedExercise(null)}
+                aria-label="Modalı kapat"
+                className="m-3 inline-flex items-center justify-center h-9 w-9 rounded-full bg-white/10 hover:bg-white/20 text-white border border-white/15 shadow-md transition backdrop-blur-sm"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Stüdyo Avatar Sahnesi (Modal Görünümü) */}
+            <div className="px-6 pt-12 pb-0">
+              <ExerciseMotionLab
+                key={`${selectedExercise.exercise.name}-${selectedExercise.exercise.motionType}-${profile.gender}`}
+                gender={profile.gender === "kadin" ? "female" : "male"}
+                motionType={selectedExercise.exercise.motionType}
+                paused={modalPaused}
+              />
+            </div>
+
+            {/* İçerik */}
+            <div className="p-6 space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-4">
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-teal-400/35 bg-teal-400/10 text-teal-200 px-3 py-0.5">
+                      <Dumbbell className="h-3.5 w-3.5" />
+                      {selectedExercise.day} · {selectedExercise.focus}
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 text-slate-200 px-3 py-0.5">
+                      <Clock className="h-3.5 w-3.5" />
+                      {selectedExercise.exercise.durationMinutes} dk ·{" "}
+                      {selectedExercise.exercise.setsReps}
+                    </span>
+                  </div>
+                  <h3
+                    id="exercise-lightbox-title"
+                    className="text-2xl font-bold text-white"
+                  >
+                    {selectedExercise.exercise.name}
+                  </h3>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setModalPaused((p) => !p)}
+                  className="shrink-0 inline-flex items-center justify-center rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-slate-100 px-3.5 py-2 text-xs font-semibold transition"
+                >
+                  {modalPaused ? "Oynat" : "Duraklat"}
+                </button>
+              </div>
+
+              <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 text-sm shadow-[inset_0_1px_16px_rgba(0,0,0,0.35)]">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">
+                  Yapılış Adımları
+                </h4>
+                <ol className="space-y-2.5 text-slate-200 leading-relaxed">
+                  <li className="flex gap-3">
+                    <span className="shrink-0 h-6 w-6 rounded-full bg-teal-500/20 border border-teal-400/40 text-teal-200 text-xs font-bold flex items-center justify-center mt-0.5">
+                      1
+                    </span>
+                    <span>
+                      <strong className="text-white">Başlangıç:</strong>{" "}
+                      {selectedExercise.exercise.steps.start}
+                    </span>
+                  </li>
+                  <li className="flex gap-3">
+                    <span className="shrink-0 h-6 w-6 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-200 text-xs font-bold flex items-center justify-center mt-0.5">
+                      2
+                    </span>
+                    <span>
+                      <strong className="text-white">Uygulama:</strong>{" "}
+                      {selectedExercise.exercise.steps.execution}
+                    </span>
+                  </li>
+                  <li className="flex gap-3">
+                    <span className="shrink-0 h-6 w-6 rounded-full bg-violet-500/20 border border-violet-400/40 text-violet-200 text-xs font-bold flex items-center justify-center mt-0.5">
+                      3
+                    </span>
+                    <span>
+                      <strong className="text-white">Bitiş / Nefes:</strong>{" "}
+                      {selectedExercise.exercise.steps.finish}
+                    </span>
+                  </li>
+                </ol>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-4">
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                    Açıklama
+                  </h4>
+                  <p className="text-slate-200 leading-relaxed">
+                    {selectedExercise.exercise.note}
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-teal-500/10 border border-teal-400/30 p-4">
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-teal-300 mb-1.5">
+                    Doğru Form ve Duruş
+                  </h4>
+                  <p className="text-teal-50 leading-relaxed">
+                    {selectedExercise.exercise.formTip}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-white/10 text-xs text-slate-400">
+                <span>
+                  Hesap:{" "}
+                  <strong className="text-slate-200">
+                    kcal = MET × kilo × (dk / 60)
+                  </strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedExercise(null)}
+                  className="rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 px-4 py-2 text-sm font-bold transition"
+                >
+                  Kapat (ESC)
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <footer className="border-t border-slate-200 bg-white py-5 px-4 text-center text-xs text-slate-500">
+        TÜBİTAK 2204-A Eğitsel Prototip · Bu platform tıbbi tavsiye niteliği
+        taşımaz. Beslenme ve sağlık kararları için uzman hekim veya diyetisyene
+        başvurunuz.
+      </footer>
+    </div>
+  );
+}
