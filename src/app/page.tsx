@@ -7,6 +7,14 @@ import { ExerciseMotionLab } from "@/components/ExerciseMotionLab";
 import { ScaledDietSection } from "@/components/ScaledDietSection";
 import { UserForm } from "@/components/UserForm";
 import {
+  type AllergyId,
+  type ConditionId,
+} from "@/data/healthProfiles";
+import {
+  evaluateRecipesForProfile,
+  type RecipeItem,
+} from "@/lib/recipeEvaluator";
+import {
   ResultsDashboard,
   SelectedExerciseItem,
 } from "@/components/ResultsDashboard";
@@ -42,6 +50,74 @@ const INITIAL_PROFILE: UserProfile = {
 const RECIPES: Recipe[] = recipesData as Recipe[];
 const FALLBACK_RECIPE_IMAGE = "/images/recipes/fallback.jpg";
 const FALLBACK_EXERCISE_IMAGE = "/images/exercises/fallback.svg";
+
+// recipes.json kayıtlarını evaluateRecipesForProfile için normalize edilmiş anahtarlara çevir
+function normalizeIngredientKeys(recipe: Recipe): string[] {
+  const keys = new Set<string>();
+  const rawNames = recipe.ingredients.map((i) => i.name.toLowerCase()).join(" ");
+
+  if (rawNames.includes("bulgur")) keys.add("bulgur");
+  if (rawNames.includes("yulaf")) keys.add("normal_yulaf");
+  if (rawNames.includes("buğday") || rawNames.includes("bugday")) keys.add("bugday");
+  if (rawNames.includes("süt")) {
+    keys.add("sut");
+    keys.add("normal_sut");
+  }
+  if (rawNames.includes("yoğurt") || rawNames.includes("yogurt")) keys.add("yogurt");
+  if (rawNames.includes("lor") || rawNames.includes("peynir")) keys.add("peynir");
+  if (rawNames.includes("yumurta")) keys.add("yumurta");
+  if (rawNames.includes("ceviz")) {
+    keys.add("ceviz");
+    keys.add("kuruyemis");
+  }
+  if (rawNames.includes("badem")) {
+    keys.add("badem");
+    keys.add("kuruyemis");
+  }
+  if (rawNames.includes("somon")) keys.add("somon");
+  if (rawNames.includes("muz")) keys.add("muz");
+  if (rawNames.includes("elma")) keys.add("elma");
+  if (rawNames.includes("patates") && !rawNames.includes("tatlı patates")) {
+    keys.add("patates_cig");
+  }
+  if (rawNames.includes("nohut") || rawNames.includes("mercimek")) {
+    keys.add("baklagil_yogun");
+  }
+  if (rawNames.includes("soya")) keys.add("soya");
+  if (rawNames.includes("susam") || rawNames.includes("tahin")) keys.add("susam");
+
+  return Array.from(keys);
+}
+
+const EVALUABLE_RECIPES: RecipeItem[] = RECIPES.map((r) => {
+  const baseGrams = Math.round(
+    r.ingredients.reduce((s, i) => s + i.baseGrams, 0)
+  );
+  const totalKcal = r.ingredients.reduce(
+    (s, i) => s + (i.caloriesPer100g * i.baseGrams) / 100,
+    0
+  );
+  const proteinG = Math.round(
+    r.ingredients.reduce((s, i) => s + (i.proteinPer100g * i.baseGrams) / 100, 0)
+  );
+  const carbG = Math.round(
+    r.ingredients.reduce((s, i) => s + (i.carbsPer100g * i.baseGrams) / 100, 0)
+  );
+  const fatG = Math.round(
+    r.ingredients.reduce((s, i) => s + (i.fatPer100g * i.baseGrams) / 100, 0)
+  );
+
+  return {
+    id: r.id,
+    title: r.name,
+    baseGrams,
+    kcalPer100g: baseGrams > 0 ? Math.round((totalKcal / baseGrams) * 100) : 0,
+    proteinG,
+    carbG,
+    fatG,
+    ingredients: normalizeIngredientKeys(r),
+  };
+});
 
 /**
  * Cinsiyete göre public/avatars/male.png veya public/avatars/female.png görselini yükler.
@@ -104,7 +180,13 @@ export default function HomePage() {
     useState<SelectedExerciseItem | null>(null);
   const [modalPaused, setModalPaused] = useState(false);
   const [selectedDayIndex, setSelectedDayIndex] = useState(0);
+  const [strictMode, setStrictMode] = useState(false);
   const resultsRef = useRef<HTMLDivElement>(null);
+
+  const handleClearHealth = () => {
+    setProfile((prev) => ({ ...prev, allergies: [], diseases: [] }));
+    setSubmittedProfile((prev) => ({ ...prev, allergies: [], diseases: [] }));
+  };
 
   useEffect(() => {
     setModalPaused(false);
@@ -151,15 +233,66 @@ export default function HomePage() {
     [submittedProfile, mathPlan]
   );
 
+  // Tek kaynak: formdaki alerji ve hastalık seçimlerini clinical evaluator ID'lerine eşle
+  const activeAllergyIds: AllergyId[] = useMemo(() => {
+    const map: Record<string, AllergyId> = {
+      gluten: "gluten",
+      sut: "dairy",
+      yumurta: "egg",
+      yer_fistigi: "peanut",
+      kuruyemis: "tree_nuts",
+      balik: "fish",
+      kabuklu_deniz: "shellfish",
+      soya: "soy",
+      susam: "sesame",
+    };
+    return Array.from(
+      new Set(
+        profile.allergies.map((a) => map[a]).filter(Boolean) as AllergyId[]
+      )
+    );
+  }, [profile.allergies]);
+
+  const activeConditionIds: ConditionId[] = useMemo(() => {
+    const map: Record<string, ConditionId> = {
+      diyabet: "diabetes",
+      hipertansiyon: "hypertension",
+      colyak: "celiac",
+      laktoz_intoleransi: "hyperlipidemia",
+      kolesterol: "hyperlipidemia",
+      bobrek: "ckd_low_potassium",
+      ibs: "ibs",
+      gut: "gout",
+    };
+    const out = new Set<ConditionId>();
+    for (const d of profile.diseases) {
+      if (d === "laktoz_intoleransi") continue; // laktoz aşağıda allergyId="lactose" olarak eşlenir
+      const mapped = map[d];
+      if (mapped) out.add(mapped);
+    }
+    return Array.from(out);
+  }, [profile.diseases]);
+
+  const evaluatorAllergies: AllergyId[] = useMemo(() => {
+    const out = new Set<AllergyId>(activeAllergyIds);
+    if (profile.diseases.includes("laktoz_intoleransi")) {
+      out.add("lactose");
+    }
+    return Array.from(out);
+  }, [activeAllergyIds, profile.diseases]);
+
   // Hash tabanlı deterministik 7 günlük kişiselleştirilmiş plan (planEngine.ts)
   const planEngineProfile: PlanEngineProfile = useMemo(() => {
     const allergyMap: Record<string, string> = {
       gluten: "gluten",
       sut: "laktoz",
       yumurta: "yumurta",
+      yer_fistigi: "yer fıstığı",
       kuruyemis: "kuruyemiş",
       balik: "deniz ürünü",
+      kabuklu_deniz: "deniz ürünü",
       soya: "soya",
+      susam: "susam",
     };
     const conditionMap: Record<string, string> = {
       diyabet: "diyabet",
@@ -168,6 +301,8 @@ export default function HomePage() {
       laktoz_intoleransi: "laktoz",
       kolesterol: "kolesterol",
       bobrek: "bobrek",
+      ibs: "ibs",
+      gut: "gut",
     };
     return {
       gender: submittedProfile.gender === "kadin" ? "female" : "male",
@@ -189,6 +324,17 @@ export default function HomePage() {
     () => getProfileSignature(planEngineProfile),
     [planEngineProfile]
   );
+
+  const evaluatedRecipes = useMemo(() => {
+    const targetMealKcal = Math.round(mathPlan.targetCalories * 0.25);
+    const list = evaluateRecipesForProfile({
+      recipes: EVALUABLE_RECIPES,
+      allergies: evaluatorAllergies,
+      conditions: activeConditionIds,
+      targetMealKcal,
+    });
+    return strictMode ? list.filter((item) => item.status !== "blocked") : list;
+  }, [evaluatorAllergies, activeConditionIds, mathPlan.targetCalories, strictMode]);
 
   // Kişi değiştiğinde eski seçili gün, modal ve geçici durumları sıfırla
   useEffect(() => {
@@ -245,9 +391,106 @@ export default function HomePage() {
           avatar={
             <GenderAvatar key={profile.gender} gender={profile.gender} />
           }
+          strictMode={strictMode}
+          onToggleStrictMode={() => setStrictMode((v) => !v)}
+          onClearHealth={handleClearHealth}
           onChange={setProfile}
           onSubmit={handleCalculate}
         />
+
+        {/* Tarif Uyum Skoru ve Güvenli İkame Değerlendirmesi */}
+        {(evaluatorAllergies.length > 0 || activeConditionIds.length > 0) && (
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4 print-break-inside-avoid">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  Klinik Tarif Uyum ve Güvenli İkame Analizi
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {evaluatedRecipes.length} tarif değerlendirildi (
+                  {strictMode ? "Sıkı Mod: bloklananlar gizli" : "Esnek Mod: ikameler gösteriliyor"}
+                  ).
+                </p>
+              </div>
+              <div className="flex gap-2 text-xs font-semibold">
+                <span className="rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 px-2.5 py-0.5">
+                  Uygun: {evaluatedRecipes.filter((e) => e.status === "safe").length}
+                </span>
+                <span className="rounded-full bg-amber-50 border border-amber-200 text-amber-700 px-2.5 py-0.5">
+                  İkame: {evaluatedRecipes.filter((e) => e.status === "swappable").length}
+                </span>
+                {!strictMode && (
+                  <span className="rounded-full bg-rose-50 border border-rose-200 text-rose-700 px-2.5 py-0.5">
+                    Bloklu: {evaluatedRecipes.filter((e) => e.status === "blocked").length}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              {evaluatedRecipes.map((ev) => {
+                const badgeClass =
+                  ev.status === "safe"
+                    ? "bg-emerald-100 text-emerald-800 border-emerald-200"
+                    : ev.status === "swappable"
+                    ? "bg-amber-100 text-amber-800 border-amber-200"
+                    : "bg-rose-100 text-rose-800 border-rose-200";
+                const statusLabel =
+                  ev.status === "safe"
+                    ? "Güvenli"
+                    : ev.status === "swappable"
+                    ? "İkame Önerisi"
+                    : "Engellendi";
+                return (
+                  <div
+                    key={`${ev.recipe.id}-${ev.status}`}
+                    className="rounded-xl border border-slate-200 p-3.5 bg-slate-50/60 space-y-2 text-xs"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="font-bold text-slate-900 leading-snug">
+                        {ev.recipe.title}
+                      </span>
+                      <span
+                        className={`shrink-0 rounded-full border px-2 py-0.5 font-semibold ${badgeClass}`}
+                      >
+                        {statusLabel}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-slate-600">
+                      <span>
+                        Uyum: <strong className="text-slate-900">%{ev.complianceScore}</strong>
+                      </span>
+                      <span>
+                        Sapma:{" "}
+                        <strong className="text-slate-900">
+                          {ev.deviationFromTargetPct > 0
+                            ? `+${ev.deviationFromTargetPct}`
+                            : ev.deviationFromTargetPct}
+                          %
+                        </strong>
+                      </span>
+                    </div>
+                    {ev.reasons.length > 0 && (
+                      <ul className="space-y-0.5 text-rose-700">
+                        {ev.reasons.map((r, i) => (
+                          <li key={i}>• {r}</li>
+                        ))}
+                      </ul>
+                    )}
+                    {ev.suggestedSwaps.length > 0 && (
+                      <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-2 text-emerald-900">
+                        <div className="font-semibold mb-0.5">Güvenli İkame:</div>
+                        {ev.suggestedSwaps.map((s, i) => (
+                          <div key={i}>• {s}</div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         <div ref={resultsRef} className="scroll-mt-20">
           <ResultsDashboard

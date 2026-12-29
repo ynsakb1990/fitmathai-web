@@ -14,11 +14,22 @@ import { Calculator, ShieldAlert, HeartPulse, Target } from "lucide-react";
 interface UserFormProps {
   profile: UserProfile;
   avatar?: React.ReactNode;
+  strictMode: boolean;
+  onToggleStrictMode: () => void;
+  onClearHealth: () => void;
   onChange: (next: UserProfile) => void;
   onSubmit: () => void;
 }
 
-export function UserForm({ profile, avatar, onChange, onSubmit }: UserFormProps) {
+export function UserForm({
+  profile,
+  avatar,
+  strictMode,
+  onToggleStrictMode,
+  onClearHealth,
+  onChange,
+  onSubmit,
+}: UserFormProps) {
   const toggleAllergy = (allergy: Allergy) => {
     const exists = profile.allergies.includes(allergy);
     const allergies = exists
@@ -201,12 +212,51 @@ export function UserForm({ profile, avatar, onChange, onSubmit }: UserFormProps)
         </div>
       </div>
 
-      {/* Alerjiler */}
+      {/* Alerjiler + Sıkı / Esnek Mod Anahtarı */}
       <div>
-        <span className="text-sm font-medium text-slate-700 mb-2.5 flex items-center gap-1.5">
-          <ShieldAlert className="h-4 w-4 text-rose-500" />
-          Alerjiler (Varsa seçiniz)
-        </span>
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-sm font-medium text-slate-700 flex items-center gap-1.5">
+            <ShieldAlert className="h-4 w-4 text-rose-500" />
+            Alerjiler (Varsa seçiniz)
+            {profile.allergies.length > 0 && (
+              <span className="text-xs font-semibold text-rose-600">
+                ({profile.allergies.length})
+              </span>
+            )}
+          </span>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={strictMode}
+              onClick={onToggleStrictMode}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                strictMode
+                  ? "bg-rose-50 border-rose-300 text-rose-800"
+                  : "bg-slate-50 border-slate-300 text-slate-700 hover:border-slate-400"
+              }`}
+              title="Sıkı Mod uyumsuz tarifleri gizler; Esnek Mod ikame önerilerini gösterir."
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  strictMode ? "bg-rose-500" : "bg-emerald-500"
+                }`}
+              />
+              {strictMode ? "Sıkı Mod" : "Esnek Mod"}
+            </button>
+
+            {(profile.allergies.length > 0 || profile.diseases.length > 0) && (
+              <button
+                type="button"
+                onClick={onClearHealth}
+                className="text-[11px] font-medium text-slate-500 hover:text-slate-800 px-1.5 py-0.5 rounded hover:bg-slate-100 transition"
+              >
+                Temizle
+              </button>
+            )}
+          </div>
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
           {ALLERGY_OPTIONS.map((item) => {
             const checked = profile.allergies.includes(item.value);
@@ -237,6 +287,11 @@ export function UserForm({ profile, avatar, onChange, onSubmit }: UserFormProps)
         <span className="text-sm font-medium text-slate-700 mb-2.5 flex items-center gap-1.5">
           <HeartPulse className="h-4 w-4 text-indigo-500" />
           Hastalık / Özel Durumlar (Varsa seçiniz)
+          {profile.diseases.length > 0 && (
+            <span className="text-xs font-semibold text-indigo-600">
+              ({profile.diseases.length})
+            </span>
+          )}
         </span>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
           {DISEASE_OPTIONS.map((item) => {

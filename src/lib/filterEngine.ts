@@ -52,6 +52,13 @@ export function filterRecipesForUser(
     for (const allergy of profile.allergies) {
       if (recipe.allergens.includes(allergy)) {
         reasons.push(`Alerji uyarısı: ${allergyLabelMap[allergy]} içeriyor.`);
+      } else if (
+        allergy === "kabuklu_deniz" &&
+        recipe.allergens.includes("balik")
+      ) {
+        reasons.push(
+          "Alerji uyarısı: Deniz ürünü çapraz bulaş riski (Kabuklu Deniz Ürünleri)."
+        );
       }
     }
 
@@ -68,6 +75,15 @@ export function filterRecipesForUser(
         recipe.allergens.includes("sut")
       ) {
         reasons.push("Laktoz kısıtı: Süt ürünü içeriyor.");
+      } else if (disease === "gut" && recipe.allergens.includes("balik")) {
+        reasons.push("Gut kısıtı: Pürin içeriği yüksek olabilen balık içeriyor.");
+      } else if (disease === "ibs") {
+        const lowerIng = recipe.ingredients
+          .map((i) => i.name.toLowerCase())
+          .join(" ");
+        if (lowerIng.includes("elma")) {
+          reasons.push("IBS / FODMAP uyarısı: Yüksek FODMAP (elma) içeriyor.");
+        }
       }
     }
 

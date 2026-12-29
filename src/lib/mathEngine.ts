@@ -130,6 +130,18 @@ export function calculateMathPlan(profile: UserProfile): MathPlan {
     );
   }
 
+  if (profile.diseases.includes("ibs")) {
+    diseaseNotes.push(
+      "IBS (FODMAP): Yüksek FODMAP tetikleyicileri (elma, yoğun baklagil vb.) işaretlendi ve düşük porsiyonlu ikameler önerildi."
+    );
+  }
+
+  if (profile.diseases.includes("gut")) {
+    diseaseNotes.push(
+      "Gut / Yüksek Ürik Asit: Yüksek pürinli deniz ürünleri ve sakatat kısıtlandı; bol su tüketimi önerilir."
+    );
+  }
+
   // 5) Gram cinsinden makro hedefleri (P=4 kcal/g, K=4 kcal/g, Y=9 kcal/g)
   const targetProtein = Math.round((targetCalories * (proteinPct / 100)) / 4);
   const targetCarbs = Math.round((targetCalories * (carbsPct / 100)) / 4);

@@ -9,8 +9,11 @@ export type Allergy =
   | "sut"
   | "yumurta"
   | "kuruyemis"
+  | "yer_fistigi"
   | "balik"
-  | "soya";
+  | "kabuklu_deniz"
+  | "soya"
+  | "susam";
 
 export type Disease =
   | "diyabet"
@@ -18,7 +21,9 @@ export type Disease =
   | "colyak"
   | "laktoz_intoleransi"
   | "kolesterol"
-  | "bobrek";
+  | "bobrek"
+  | "ibs"
+  | "gut";
 
 export type MealType = "kahvalti" | "ogle" | "aksam" | "ara_ogun";
 
@@ -210,9 +215,12 @@ export const ALLERGY_OPTIONS: { value: Allergy; label: string }[] = [
   { value: "gluten", label: "Gluten (Buğday/Arpa/Yulaf)" },
   { value: "sut", label: "Süt Ürünleri" },
   { value: "yumurta", label: "Yumurta" },
-  { value: "kuruyemis", label: "Kuruyemiş / Fındık / Ceviz" },
+  { value: "yer_fistigi", label: "Yer Fıstığı" },
+  { value: "kuruyemis", label: "Ağaç Yemişleri (Badem, Ceviz, Fındık, Antep)" },
   { value: "balik", label: "Balık / Deniz Ürünleri" },
+  { value: "kabuklu_deniz", label: "Kabuklu Deniz Ürünleri" },
   { value: "soya", label: "Soya" },
+  { value: "susam", label: "Susam / Tahin" },
 ];
 
 export const DISEASE_OPTIONS: { value: Disease; label: string }[] = [
@@ -222,6 +230,8 @@ export const DISEASE_OPTIONS: { value: Disease; label: string }[] = [
   { value: "laktoz_intoleransi", label: "Laktoz İntoleransı" },
   { value: "kolesterol", label: "Yüksek Kolesterol" },
   { value: "bobrek", label: "Böbrek Rahatsızlığı" },
+  { value: "ibs", label: "IBS / Hassas Bağırsak (FODMAP)" },
+  { value: "gut", label: "Gut / Yüksek Ürik Asit" },
 ];
 
 export const GOAL_OPTIONS: { value: Goal; label: string; desc: string }[] = [
