@@ -105,6 +105,7 @@ export interface Recipe {
   unsuitableFor: Disease[];
   suitableFor: Disease[];
   nutritionTags: string[];
+  ingredientKeys?: string[];
   ingredients: RecipeIngredient[];
   steps: string[];
 }

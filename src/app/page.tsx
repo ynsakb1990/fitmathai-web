@@ -115,7 +115,10 @@ const EVALUABLE_RECIPES: RecipeItem[] = RECIPES.map((r) => {
     proteinG,
     carbG,
     fatG,
-    ingredients: normalizeIngredientKeys(r),
+    ingredients:
+      r.ingredientKeys && r.ingredientKeys.length > 0
+        ? r.ingredientKeys
+        : normalizeIngredientKeys(r),
   };
 });
 
