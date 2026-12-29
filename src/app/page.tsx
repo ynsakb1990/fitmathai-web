@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import recipesData from "@/data/recipes.json";
+import { ClinicalComplianceSection } from "@/components/ClinicalComplianceSection";
 import { DisclaimerBanner } from "@/components/DisclaimerBanner";
 import { ExerciseMotionLab } from "@/components/ExerciseMotionLab";
 import { ScaledDietSection } from "@/components/ScaledDietSection";
@@ -26,7 +27,7 @@ import {
   getProfileSignature,
   UserProfile as PlanEngineProfile,
 } from "@/lib/planEngine";
-import { Gender, Recipe, ScaledMeal, UserProfile } from "@/types";
+import { Gender, MealType, Recipe, ScaledMeal, UserProfile } from "@/types";
 import {
   Clock,
   Dumbbell,
@@ -48,6 +49,9 @@ const INITIAL_PROFILE: UserProfile = {
 };
 
 const RECIPES: Recipe[] = recipesData as Recipe[];
+const RECIPES_BY_ID: Record<string, Recipe> = Object.fromEntries(
+  RECIPES.map((r) => [r.id, r])
+);
 const FALLBACK_RECIPE_IMAGE = "/images/recipes/fallback.jpg";
 const FALLBACK_EXERCISE_IMAGE = "/images/exercises/fallback.svg";
 
@@ -339,6 +343,19 @@ export default function HomePage() {
     return strictMode ? list.filter((item) => item.status !== "blocked") : list;
   }, [evaluatorAllergies, activeConditionIds, mathPlan.targetCalories, strictMode]);
 
+  const targetMealCaloriesByType = useMemo(() => {
+    const map: Record<MealType, number> = {
+      kahvalti: 400,
+      ogle: 600,
+      aksam: 500,
+      ara_ogun: 200,
+    };
+    for (const mt of mathPlan.mealTargets) {
+      map[mt.mealType] = mt.calories;
+    }
+    return map;
+  }, [mathPlan.mealTargets]);
+
   // Kişi değiştiğinde eski seçili gün, modal ve geçici durumları sıfırla
   useEffect(() => {
     setSelectedDayIndex(0);
@@ -401,99 +418,15 @@ export default function HomePage() {
           onSubmit={handleCalculate}
         />
 
-        {/* Tarif Uyum Skoru ve Güvenli İkame Değerlendirmesi */}
-        {(evaluatorAllergies.length > 0 || activeConditionIds.length > 0) && (
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4 print-break-inside-avoid">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-              <div>
-                <h3 className="text-base font-bold text-slate-900">
-                  Klinik Tarif Uyum ve Güvenli İkame Analizi
-                </h3>
-                <p className="text-xs text-slate-500">
-                  {evaluatedRecipes.length} tarif değerlendirildi (
-                  {strictMode ? "Sıkı Mod: bloklananlar gizli" : "Esnek Mod: ikameler gösteriliyor"}
-                  ).
-                </p>
-              </div>
-              <div className="flex gap-2 text-xs font-semibold">
-                <span className="rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 px-2.5 py-0.5">
-                  Uygun: {evaluatedRecipes.filter((e) => e.status === "safe").length}
-                </span>
-                <span className="rounded-full bg-amber-50 border border-amber-200 text-amber-700 px-2.5 py-0.5">
-                  İkame: {evaluatedRecipes.filter((e) => e.status === "swappable").length}
-                </span>
-                {!strictMode && (
-                  <span className="rounded-full bg-rose-50 border border-rose-200 text-rose-700 px-2.5 py-0.5">
-                    Bloklu: {evaluatedRecipes.filter((e) => e.status === "blocked").length}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              {evaluatedRecipes.map((ev) => {
-                const badgeClass =
-                  ev.status === "safe"
-                    ? "bg-emerald-100 text-emerald-800 border-emerald-200"
-                    : ev.status === "swappable"
-                    ? "bg-amber-100 text-amber-800 border-amber-200"
-                    : "bg-rose-100 text-rose-800 border-rose-200";
-                const statusLabel =
-                  ev.status === "safe"
-                    ? "Güvenli"
-                    : ev.status === "swappable"
-                    ? "İkame Önerisi"
-                    : "Engellendi";
-                return (
-                  <div
-                    key={`${ev.recipe.id}-${ev.status}`}
-                    className="rounded-xl border border-slate-200 p-3.5 bg-slate-50/60 space-y-2 text-xs"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="font-bold text-slate-900 leading-snug">
-                        {ev.recipe.title}
-                      </span>
-                      <span
-                        className={`shrink-0 rounded-full border px-2 py-0.5 font-semibold ${badgeClass}`}
-                      >
-                        {statusLabel}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between text-slate-600">
-                      <span>
-                        Uyum: <strong className="text-slate-900">%{ev.complianceScore}</strong>
-                      </span>
-                      <span>
-                        Sapma:{" "}
-                        <strong className="text-slate-900">
-                          {ev.deviationFromTargetPct > 0
-                            ? `+${ev.deviationFromTargetPct}`
-                            : ev.deviationFromTargetPct}
-                          %
-                        </strong>
-                      </span>
-                    </div>
-                    {ev.reasons.length > 0 && (
-                      <ul className="space-y-0.5 text-rose-700">
-                        {ev.reasons.map((r, i) => (
-                          <li key={i}>• {r}</li>
-                        ))}
-                      </ul>
-                    )}
-                    {ev.suggestedSwaps.length > 0 && (
-                      <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-2 text-emerald-900">
-                        <div className="font-semibold mb-0.5">Güvenli İkame:</div>
-                        {ev.suggestedSwaps.map((s, i) => (
-                          <div key={i}>• {s}</div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        )}
+        {/* Varsayılan kapalı Klinik Tarif Uyum ve Güvenli İkame Analizi */}
+        <ClinicalComplianceSection
+          evaluatedRecipes={evaluatedRecipes}
+          recipesById={RECIPES_BY_ID}
+          targetMealCaloriesByType={targetMealCaloriesByType}
+          strictMode={strictMode}
+          profileSignature={profileSignature}
+          fallbackImageUrl={FALLBACK_RECIPE_IMAGE}
+        />
 
         <div ref={resultsRef} className="scroll-mt-20">
           <ResultsDashboard
