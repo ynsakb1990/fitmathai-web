@@ -2,7 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import recipesData from "@/data/recipes.json";
-import { ClinicalComplianceSection } from "@/components/ClinicalComplianceSection";
+import {
+  ClinicalSwapAccordion,
+  type RecipeDetail,
+} from "@/components/ClinicalSwapAccordion";
 import { DisclaimerBanner } from "@/components/DisclaimerBanner";
 import { ExerciseMotionLab } from "@/components/ExerciseMotionLab";
 import { ScaledDietSection } from "@/components/ScaledDietSection";
@@ -332,16 +335,15 @@ export default function HomePage() {
     [planEngineProfile]
   );
 
-  const evaluatedRecipes = useMemo(() => {
+  const allEvaluatedRecipes = useMemo(() => {
     const targetMealKcal = Math.round(mathPlan.targetCalories * 0.25);
-    const list = evaluateRecipesForProfile({
+    return evaluateRecipesForProfile({
       recipes: EVALUABLE_RECIPES,
       allergies: evaluatorAllergies,
       conditions: activeConditionIds,
       targetMealKcal,
     });
-    return strictMode ? list.filter((item) => item.status !== "blocked") : list;
-  }, [evaluatorAllergies, activeConditionIds, mathPlan.targetCalories, strictMode]);
+  }, [evaluatorAllergies, activeConditionIds, mathPlan.targetCalories]);
 
   const targetMealCaloriesByType = useMemo(() => {
     const map: Record<MealType, number> = {
@@ -355,6 +357,86 @@ export default function HomePage() {
     }
     return map;
   }, [mathPlan.mealTargets]);
+
+  const clinicalSwapItems: RecipeDetail[] = useMemo(() => {
+    const mealLabelMap: Record<MealType, RecipeDetail["mealType"]> = {
+      kahvalti: "Kahvaltı",
+      ogle: "Öğle",
+      aksam: "Akşam",
+      ara_ogun: "Ara Öğün",
+    };
+
+    const roundGrams = (g: number) =>
+      g < 30 ? Math.max(1, Math.round(g)) : Math.round(g / 5) * 5;
+
+    return allEvaluatedRecipes.map((ev) => {
+      const full = RECIPES_BY_ID[ev.recipe.id];
+      const targetKcal = full
+        ? targetMealCaloriesByType[full.mealType] || 450
+        : 450;
+      const baseKcal = full
+        ? full.ingredients.reduce(
+            (s, i) => s + (i.caloriesPer100g * i.baseGrams) / 100,
+            0
+          )
+        : 0;
+      const rawScale = baseKcal > 0 ? targetKcal / baseKcal : 1;
+      const appliedScale = Math.min(3.0, Math.max(0.4, rawScale));
+
+      let kcalSum = 0;
+      let proteinSum = 0;
+      let carbSum = 0;
+      let fatSum = 0;
+
+      const ingredients = full
+        ? full.ingredients.map((ing) => {
+            const grams = roundGrams(ing.baseGrams * appliedScale);
+            const ratio = grams / 100;
+            kcalSum += ing.caloriesPer100g * ratio;
+            proteinSum += ing.proteinPer100g * ratio;
+            carbSum += ing.carbsPer100g * ratio;
+            fatSum += ing.fatPer100g * ratio;
+            return { name: ing.name, grams };
+          })
+        : [];
+
+      const kcal = Math.round(kcalSum);
+      const deviationPct =
+        targetKcal > 0
+          ? Math.round(((kcal - targetKcal) / targetKcal) * 1000) / 10
+          : ev.deviationFromTargetPct;
+
+      const swapLabel =
+        ev.suggestedSwaps.length > 0
+          ? ev.suggestedSwaps.join(", ")
+          : undefined;
+      const swapNote =
+        ev.suggestedSwaps.length > 0
+          ? `${ev.suggestedSwaps.join(" • ")}${
+              ev.reasons.length > 0 ? ` (${ev.reasons.join("; ")})` : ""
+            }`
+          : ev.reasons.length > 0
+          ? ev.reasons.join(" • ")
+          : undefined;
+
+      return {
+        id: ev.recipe.id,
+        title: ev.recipe.title,
+        mealType: full ? mealLabelMap[full.mealType] : "Öğle",
+        baseGrams: ev.recipe.baseGrams,
+        kcal,
+        proteinG: Math.round(proteinSum * 10) / 10,
+        carbG: Math.round(carbSum * 10) / 10,
+        fatG: Math.round(fatSum * 10) / 10,
+        ingredients,
+        steps: full ? full.steps : [],
+        status: ev.status,
+        swapLabel,
+        swapNote,
+        deviationPct,
+      };
+    });
+  }, [allEvaluatedRecipes, targetMealCaloriesByType]);
 
   // Kişi değiştiğinde eski seçili gün, modal ve geçici durumları sıfırla
   useEffect(() => {
@@ -419,13 +501,10 @@ export default function HomePage() {
         />
 
         {/* Varsayılan kapalı Klinik Tarif Uyum ve Güvenli İkame Analizi */}
-        <ClinicalComplianceSection
-          evaluatedRecipes={evaluatedRecipes}
-          recipesById={RECIPES_BY_ID}
-          targetMealCaloriesByType={targetMealCaloriesByType}
+        <ClinicalSwapAccordion
+          key={profileSignature}
+          items={clinicalSwapItems}
           strictMode={strictMode}
-          profileSignature={profileSignature}
-          fallbackImageUrl={FALLBACK_RECIPE_IMAGE}
         />
 
         <div ref={resultsRef} className="scroll-mt-20">
