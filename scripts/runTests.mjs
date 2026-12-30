@@ -283,5 +283,25 @@ test("12. Mobil uyumluluk, tek ana program ve hash kaldırma kontrolü", () => {
   walk("src");
 });
 
+// 13. Merkezi unifiedMathEngine ve 7 benzersiz gün kısaltması
+test("13. Merkezi unifiedMathEngine (7 fonksiyon) ve benzersiz gün etiketleri", () => {
+  const src = fs.readFileSync("src/lib/unifiedMathEngine.ts", "utf8");
+  for (const fn of [
+    "export function calculateBMR",
+    "export function calculateTDEE",
+    "export function calculateBMI",
+    "export function calculateMacros",
+    "export function calculateRecipeNutrition",
+    "export function calculateDailyPlan",
+    "export function calculateNutritionDeviation",
+  ]) {
+    assert.ok(src.includes(fn), `Eksik merkezi fonksiyon: ${fn}`);
+  }
+  const scaledSrc = fs.readFileSync("src/components/ScaledDietSection.tsx", "utf8");
+  for (const abbr of ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"]) {
+    assert.ok(scaledSrc.includes(`'${abbr}'`), `Eksik benzersiz gün kısaltması: ${abbr}`);
+  }
+});
+
 console.log(`=== SONUÇ: ${passed} BAŞARILI / ${failed} BAŞARISIZ ===`);
 if (failed > 0) process.exit(1);

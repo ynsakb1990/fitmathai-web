@@ -7,6 +7,16 @@ import { MealImage } from '@/components/MealImage';
 import { RecipeCard } from '@/components/RecipeCard';
 import type { MealType as CatalogMealType, RecipeItem } from '@/data/recipes200';
 
+const SHORT_DAY_MAP: Record<string, string> = {
+  Pazartesi: 'Pzt',
+  Salı: 'Sal',
+  Çarşamba: 'Çar',
+  Perşembe: 'Per',
+  Cuma: 'Cum',
+  Cumartesi: 'Cmt',
+  Pazar: 'Paz',
+};
+
 const FALLBACK_BY_LABEL: Record<string, string> = {
   'Kahvaltı': '/images/recipes/kahvalti-sebzeli-omlet.jpg',
   'Öğle': '/images/recipes/ogle-tavuk-kinoa.jpg',
@@ -174,7 +184,7 @@ export function ScaledDietSection({
                     : 'bg-[#191A22] text-slate-300 border-white/10'
                 }`}
               >
-                {item.day.slice(0, 3)}
+                {SHORT_DAY_MAP[item.day] ?? item.day.slice(0, 3)}
               </button>
             ))}
         </div>
