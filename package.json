@@ -9,7 +9,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "node scripts/runTests.mjs && node scripts/testNutritionEngine.mjs"
+    "test": "node scripts/runTests.mjs && node scripts/testNutritionEngine.mjs && node scripts/testResearchAnalytics.mjs"
   },
   "dependencies": {
     "eslint-config-next": "^16.5.3",

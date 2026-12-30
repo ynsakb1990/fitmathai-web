@@ -1,10 +1,27 @@
-export type MealSlot = "Kahvaltı" | "Öğle" | "Akşam" | "Ara Öğün";
+export type MealSlot =
+  | "Kahvaltı"
+  | "Sabah Ara Öğünü"
+  | "Öğle"
+  | "İkindi Ara Öğünü"
+  | "Akşam";
+
+export const MEAL_SLOTS: MealSlot[] = [
+  "Kahvaltı",
+  "Sabah Ara Öğünü",
+  "Öğle",
+  "İkindi Ara Öğünü",
+  "Akşam",
+];
+
+export type DailyChecklistChecks = Record<MealSlot, boolean> & {
+  exercise: boolean;
+};
 
 export interface DailyChecklistRow {
   dayIndex: number; // 1, 2, 3...
   dateISO: string; // YYYY-MM-DD
   targetKcal: number;
-  checks: Record<MealSlot, boolean> & { exercise: boolean };
+  checks: DailyChecklistChecks;
   /** Uyulmayan öğünlerin tahmini kalorisi (veya kullanıcı girdisi) */
   actualKcal: number;
   /** İsteğe bağlı not (örn. "misafirlik", "porsiyon taştı") */
@@ -23,43 +40,88 @@ export interface AdaptedNextDayPlan {
   reason: string;
 }
 
-const SLOT_WEIGHTS: Record<MealSlot, number> = {
+export const SLOT_WEIGHTS: Record<MealSlot, number> = {
   "Kahvaltı": 0.25,
-  "Öğle": 0.32,
-  "Akşam": 0.3,
-  "Ara Öğün": 0.13,
+  "Sabah Ara Öğünü": 0.08,
+  "Öğle": 0.3,
+  "İkindi Ara Öğünü": 0.09,
+  "Akşam": 0.28,
 };
 
+export function createEmptyChecks(): DailyChecklistChecks {
+  return {
+    "Kahvaltı": false,
+    "Sabah Ara Öğünü": false,
+    "Öğle": false,
+    "İkindi Ara Öğünü": false,
+    "Akşam": false,
+    exercise: false,
+  };
+}
+
+/**
+ * Eski 4 öğünlü localStorage kayıtlarını 5 öğünlü yapıya güvenle taşır.
+ */
+export function normalizeChecklistRow(
+  raw: Omit<Partial<DailyChecklistRow>, "checks"> & {
+    checks?: Partial<Record<string, boolean>>;
+  }
+): DailyChecklistRow {
+  const c: Partial<Record<string, boolean>> = raw.checks ?? {};
+  const legacySnack = Boolean(c["Ara Öğün"]);
+  return {
+    dayIndex: typeof raw.dayIndex === "number" && raw.dayIndex >= 1 ? raw.dayIndex : 1,
+    dateISO:
+      typeof raw.dateISO === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.dateISO)
+        ? raw.dateISO
+        : "2026-12-30",
+    targetKcal: typeof raw.targetKcal === "number" ? raw.targetKcal : 0,
+    checks: {
+      "Kahvaltı": Boolean(c["Kahvaltı"]),
+      "Sabah Ara Öğünü":
+        typeof c["Sabah Ara Öğünü"] === "boolean"
+          ? c["Sabah Ara Öğünü"]
+          : legacySnack,
+      "Öğle": Boolean(c["Öğle"]),
+      "İkindi Ara Öğünü":
+        typeof c["İkindi Ara Öğünü"] === "boolean"
+          ? c["İkindi Ara Öğünü"]
+          : legacySnack,
+      "Akşam": Boolean(c["Akşam"]),
+      exercise: Boolean(c.exercise),
+    },
+    actualKcal: typeof raw.actualKcal === "number" ? raw.actualKcal : 0,
+    note: raw.note,
+  };
+}
+
 export function computeDayAdherencePct(row: DailyChecklistRow): number {
+  const normalized = normalizeChecklistRow(row);
   const flags = [
-    row.checks["Kahvaltı"],
-    row.checks["Öğle"],
-    row.checks["Akşam"],
-    row.checks["Ara Öğün"],
-    row.checks.exercise,
+    ...MEAL_SLOTS.map((slot) => normalized.checks[slot]),
+    normalized.checks.exercise,
   ];
   const done = flags.filter(Boolean).length;
   return Math.round((done / flags.length) * 100);
 }
 
 export function estimateActualKcalFromChecks(row: DailyChecklistRow): number {
+  const normalized = normalizeChecklistRow(row);
   let sum = 0;
-  (Object.keys(SLOT_WEIGHTS) as MealSlot[]).forEach((slot) => {
-    if (row.checks[slot]) {
-      sum += row.targetKcal * SLOT_WEIGHTS[slot];
+  for (const slot of MEAL_SLOTS) {
+    if (normalized.checks[slot]) {
+      sum += normalized.targetKcal * SLOT_WEIGHTS[slot];
     }
-  });
+  }
   return Math.round(sum);
 }
 
 export function hasRowAnyEntry(row: DailyChecklistRow): boolean {
+  const normalized = normalizeChecklistRow(row);
   return (
-    row.actualKcal > 0 ||
-    row.checks["Kahvaltı"] ||
-    row.checks["Öğle"] ||
-    row.checks["Akşam"] ||
-    row.checks["Ara Öğün"] ||
-    row.checks.exercise
+    normalized.actualKcal > 0 ||
+    MEAL_SLOTS.some((slot) => normalized.checks[slot]) ||
+    normalized.checks.exercise
   );
 }
 
@@ -94,9 +156,10 @@ export function normalizeSequentialDates(
       : "2026-12-30";
 
   return rows.map((row, idx) => {
+    const normalized = normalizeChecklistRow(row);
     const dayIndex = idx + 1;
     return {
-      ...row,
+      ...normalized,
       dayIndex,
       dateISO: addDaysToISODate(base, dayIndex - 1),
     };
@@ -118,7 +181,7 @@ export function buildNextDayAdaptedPlan(params: {
   let lastEntered: DailyChecklistRow | undefined;
   for (let i = history.length - 1; i >= 0; i -= 1) {
     if (hasRowAnyEntry(history[i])) {
-      lastEntered = history[i];
+      lastEntered = normalizeChecklistRow(history[i]);
       break;
     }
   }
@@ -167,9 +230,7 @@ export function buildNextDayAdaptedPlan(params: {
     reason = `Gün ${lastEntered.dayIndex} içinde +${Math.round(delta)} kcal sapma oluştu; açlık krizini önlemek için fark ${safeHorizon} güne yayıldı ve yüksek lifli/düşük glisemik tariflere öncelik verildi.`;
   } else {
     // Öğün atlama veya egzersiz kaçırma durumunda toparlanma modu
-    const missedMeals = (["Kahvaltı", "Öğle", "Akşam", "Ara Öğün"] as MealSlot[]).filter(
-      (s) => !lastEntered!.checks[s]
-    ).length;
+    const missedMeals = MEAL_SLOTS.filter((s) => !lastEntered!.checks[s]).length;
     carryoverKcal =
       missedMeals >= 2 ? 0 : Math.max(-120, Math.min(120, Math.round(-delta * 0.25)));
     strategy = "recovery_reset";

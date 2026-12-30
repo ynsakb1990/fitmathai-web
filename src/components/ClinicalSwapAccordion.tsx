@@ -26,8 +26,13 @@ interface Props {
 
 export function ClinicalSwapAccordion({ items, strictMode }: Props) {
   const [isOpen, setIsOpen] = useState(false);
-  const [filter, setFilter] = useState<"all" | "swappable" | "safe">("swappable");
+  const [filter, setFilter] = useState<"all" | "swappable" | "safe">("safe");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const hasSwappable = useMemo(
+    () => items.some((i) => i.status === "swappable"),
+    [items]
+  );
 
   const visibleItems = useMemo(() => {
     return items.filter((item) => {
@@ -70,7 +75,7 @@ export function ClinicalSwapAccordion({ items, strictMode }: Props) {
           <div className="flex flex-wrap gap-2">
             {(
               [
-                ["swappable", "İkameli"],
+                ...(hasSwappable ? ([["swappable", "İkameli"]] as const) : []),
                 ["safe", "Uygun"],
                 ["all", "Tümü"],
               ] as const
@@ -79,7 +84,7 @@ export function ClinicalSwapAccordion({ items, strictMode }: Props) {
                 key={key}
                 type="button"
                 onClick={() => setFilter(key)}
-                className={`rounded-full px-3 py-1 text-xs border ${
+                className={`min-h-[38px] rounded-full px-3.5 py-1.5 text-xs font-medium border ${
                   filter === key
                     ? "bg-slate-900 text-white border-slate-900"
                     : "bg-white text-slate-700 border-slate-300"
@@ -94,13 +99,18 @@ export function ClinicalSwapAccordion({ items, strictMode }: Props) {
             <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 rounded-xl border border-slate-200">
               {visibleItems.map((item) => {
                 const active = item.id === selectedId;
+                const isBlocked = item.status === "blocked";
                 return (
                   <button
                     key={item.id}
                     type="button"
                     onClick={() => setSelectedId(item.id)}
-                    className={`flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-xs transition ${
-                      active ? "bg-emerald-50" : "hover:bg-slate-50"
+                    className={`flex w-full items-center justify-between gap-2 px-3 py-2.5 min-h-[44px] text-left text-xs transition ${
+                      active
+                        ? "bg-emerald-50"
+                        : isBlocked
+                          ? "bg-rose-50/40 hover:bg-rose-50"
+                          : "hover:bg-slate-50"
                     }`}
                   >
                     <div className="min-w-0">
@@ -109,9 +119,15 @@ export function ClinicalSwapAccordion({ items, strictMode }: Props) {
                         {item.swapLabel ? `İkame: ${item.swapLabel}` : `${item.mealType} · ${item.kcal} kcal`}
                       </div>
                     </div>
-                    <span className="shrink-0 text-[11px] font-medium text-emerald-700">
-                      Tarifi Gör →
-                    </span>
+                    {isBlocked ? (
+                      <span className="shrink-0 rounded-full bg-rose-100 border border-rose-200 px-2 py-0.5 text-[11px] font-semibold text-rose-800">
+                        Engellendi
+                      </span>
+                    ) : (
+                      <span className="shrink-0 text-[11px] font-medium text-emerald-700">
+                        Tarifi Gör →
+                      </span>
+                    )}
                   </button>
                 );
               })}

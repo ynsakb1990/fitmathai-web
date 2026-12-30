@@ -5,6 +5,7 @@ import {
   buildNextDayAdaptedPlan,
   computeDayAdherencePct,
   hasRowAnyEntry,
+  MEAL_SLOTS,
   type DailyChecklistRow,
   type MealSlot,
 } from "@/lib/adherencePlanner";
@@ -20,7 +21,7 @@ interface Props {
   onResetTracker?: () => void;
 }
 
-const SLOTS: MealSlot[] = ["Kahvaltı", "Öğle", "Akşam", "Ara Öğün"];
+const SLOTS: MealSlot[] = MEAL_SLOTS;
 
 export function AdherenceTrackerTable({
   rows,
@@ -51,10 +52,10 @@ export function AdherenceTrackerTable({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold text-slate-900">
-            Günlük Program Takip Tablosu
+            Günlük Program Takip Tablosu (5 Öğün + Spor)
           </h3>
           <p className="text-xs text-slate-500">
-            Uyduğun öğün ve egzersizlere tik at; uyumsuzluk varsa sistem sonraki gün için yeni program üretir.
+            Uyduğun 5 öğüne ve egzersize tik at; uyumsuzluk varsa sistem sonraki gün için yeni program üretir.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -62,7 +63,7 @@ export function AdherenceTrackerTable({
             <button
               type="button"
               onClick={onResetTracker}
-              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+              className="min-h-[40px] rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
             >
               Takibi Sıfırla
             </button>
@@ -70,7 +71,7 @@ export function AdherenceTrackerTable({
           <button
             type="button"
             onClick={() => onGenerateNextDay(adapted.nextDayTargetKcal, adapted.swapFocus)}
-            className="rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800 transition"
+            className="min-h-[40px] rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800 transition"
           >
             Sonraki Günün Yeni Programını Oluştur ({adapted.nextDayTargetKcal} kcal)
           </button>
@@ -81,15 +82,22 @@ export function AdherenceTrackerTable({
         <table className="w-full text-left text-xs border-collapse">
           <thead className="bg-slate-50 text-slate-700">
             <tr>
-              <th className="px-3 py-2 font-semibold">Gün</th>
-              <th className="px-3 py-2 font-semibold">Hedef</th>
+              <th className="px-3 py-2.5 font-semibold whitespace-nowrap">Gün</th>
+              <th className="px-3 py-2.5 font-semibold whitespace-nowrap">Hedef</th>
               {SLOTS.map((slot) => (
-                <th key={slot} className="px-2 py-2 font-semibold text-center">
+                <th
+                  key={slot}
+                  className="px-2 py-2.5 font-semibold text-center whitespace-nowrap"
+                >
                   {slot}
                 </th>
               ))}
-              <th className="px-2 py-2 font-semibold text-center">Spor</th>
-              <th className="px-3 py-2 font-semibold text-right">Uyum</th>
+              <th className="px-2 py-2.5 font-semibold text-center whitespace-nowrap">
+                Spor
+              </th>
+              <th className="px-3 py-2.5 font-semibold text-right whitespace-nowrap">
+                Uyum
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -97,34 +105,38 @@ export function AdherenceTrackerTable({
               const pct = computeDayAdherencePct(row);
               return (
                 <tr key={row.dayIndex} className="hover:bg-slate-50/70">
-                  <td className="px-3 py-2 font-medium text-slate-900 whitespace-nowrap">
+                  <td className="px-3 py-2.5 font-medium text-slate-900 whitespace-nowrap">
                     Gün {row.dayIndex}{" "}
                     <span className="text-[11px] text-slate-400">{row.dateISO.slice(5)}</span>
                   </td>
-                  <td className="px-3 py-2 text-slate-700 whitespace-nowrap">
+                  <td className="px-3 py-2.5 text-slate-700 whitespace-nowrap">
                     {row.targetKcal} kcal
                   </td>
                   {SLOTS.map((slot) => (
-                    <td key={slot} className="px-2 py-2 text-center">
-                      <input
-                        type="checkbox"
-                        checked={row.checks[slot]}
-                        onChange={() => onToggleCheck(row.dayIndex, slot)}
-                        aria-label={`Gün ${row.dayIndex} ${slot}`}
-                        className="h-4 w-4 accent-emerald-700 cursor-pointer"
-                      />
+                    <td key={slot} className="px-2 py-2.5 text-center">
+                      <label className="inline-flex h-9 w-9 items-center justify-center cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(row.checks[slot])}
+                          onChange={() => onToggleCheck(row.dayIndex, slot)}
+                          aria-label={`Gün ${row.dayIndex} ${slot}`}
+                          className="h-4 w-4 accent-emerald-700 cursor-pointer"
+                        />
+                      </label>
                     </td>
                   ))}
-                  <td className="px-2 py-2 text-center">
-                    <input
-                      type="checkbox"
-                      checked={row.checks.exercise}
-                      onChange={() => onToggleCheck(row.dayIndex, "exercise")}
-                      aria-label={`Gün ${row.dayIndex} Spor`}
-                      className="h-4 w-4 accent-emerald-700 cursor-pointer"
-                    />
+                  <td className="px-2 py-2.5 text-center">
+                    <label className="inline-flex h-9 w-9 items-center justify-center cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(row.checks.exercise)}
+                        onChange={() => onToggleCheck(row.dayIndex, "exercise")}
+                        aria-label={`Gün ${row.dayIndex} Spor`}
+                        className="h-4 w-4 accent-emerald-700 cursor-pointer"
+                      />
+                    </label>
                   </td>
-                  <td className="px-3 py-2 text-right font-semibold whitespace-nowrap">
+                  <td className="px-3 py-2.5 text-right font-semibold whitespace-nowrap">
                     {hasRowAnyEntry(row) ? (
                       <span
                         className={`rounded-full px-2 py-0.5 text-[11px] ${

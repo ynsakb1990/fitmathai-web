@@ -35,22 +35,22 @@ export function MathDeviationAccordion({
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         aria-expanded={isOpen}
-        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-emerald-50/40 transition"
+        className="flex flex-wrap w-full items-center justify-between gap-2.5 px-4 py-3.5 min-h-[44px] text-left hover:bg-emerald-50/40 transition"
       >
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex items-center gap-2.5">
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-xs font-bold text-emerald-800">
             Σ
           </span>
-          <span className="text-sm font-semibold text-slate-900 truncate">
+          <span className="text-sm font-semibold text-slate-900 whitespace-nowrap">
             Matematik Sapma %
           </span>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+        <div className="flex flex-wrap items-center gap-2 ml-auto">
+          <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-xs font-semibold text-emerald-800">
             %{overallPct.toFixed(1)} · {statusLabel}
           </span>
-          <span className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700">
+          <span className="inline-flex items-center min-h-[34px] rounded-lg border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700">
             {isOpen ? "Gizle ▲" : "Aç ▼"}
           </span>
         </div>

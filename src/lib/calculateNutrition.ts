@@ -26,6 +26,7 @@ export type NutritionCalculationResult =
   | {
       status: "expert_required";
       message: string;
+      reasons: string[];
       bmr?: undefined;
       tdee?: undefined;
       targetCalories?: undefined;
@@ -89,39 +90,39 @@ export function calculateNutrition(
     throw new Error("Lütfen geçerli profil bilgileri girin.");
   }
 
+  const expertReasons: string[] = [];
+
   // Yetişkin denklemi 18 yaş altında kullanılmaz.
   if (age < 18) {
-    return {
-      status: "expert_required",
-      message: "18 yaş altı kullanıcılar için kişisel kalori açığı oluşturulamaz.",
-      safetyFloorApplied: false,
-    };
+    expertReasons.push(
+      "18 yaş altı kullanıcılar için kişisel kalori açığı ve otomatik diyet/egzersiz reçetesi oluşturulamaz."
+    );
   }
 
   // Özel klinik durumlar: otomatik diyet reçetesi üretilmez
   if (specialConditions.length > 0) {
-    return {
-      status: "expert_required",
-      message:
-        "Hamilelik, emzirme veya yeme bozukluğu riski gibi özel durumlarda otomatik kalori açığı/diyet reçetesi üretilmez; uzman değerlendirmesi gerekir.",
-      safetyFloorApplied: false,
-    };
+    expertReasons.push(
+      "Hamilelik, emzirme veya yeme bozukluğu riski gibi özel durumlarda otomatik kalori açığı, diyet veya egzersiz reçetesi üretilmez; uzman değerlendirmesi gerekir."
+    );
   }
 
   if (medications.trim().length > 0) {
-    return {
-      status: "expert_required",
-      message:
-        "Düzenli ilaç kullanımı bildirildi; besin-ilaç etkileşimleri nedeniyle uzman hekim ve diyetisyen değerlendirmesi gerekir.",
-      safetyFloorApplied: false,
-    };
+    expertReasons.push(
+      "Düzenli ilaç kullanımı bildirildi; besin-ilaç etkileşimleri nedeniyle otomatik program durduruldu ve uzman hekim/diyetisyen değerlendirmesi gerekir."
+    );
   }
 
   if (hasChronicDisease) {
+    expertReasons.push(
+      "Kronik hastalık veya özel tıbbi durum seçili olduğu için otomatik diyet/egzersiz reçetesi durduruldu; uzman hekim ve diyetisyen değerlendirmesi gerekir."
+    );
+  }
+
+  if (expertReasons.length > 0) {
     return {
       status: "expert_required",
-      message:
-        "Kronik hastalık/özel tıbbi durum seçili olduğu için otomatik diyet reçetesi yerine uzman değerlendirmesi önerilir.",
+      message: expertReasons.join(" "),
+      reasons: expertReasons,
       safetyFloorApplied: false,
     };
   }

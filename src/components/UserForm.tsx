@@ -277,7 +277,7 @@ export function UserForm({
               role="switch"
               aria-checked={strictMode}
               onClick={onToggleStrictMode}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 min-h-[38px] rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
                 strictMode
                   ? "bg-rose-50 border-rose-300 text-rose-800"
                   : "bg-slate-50 border-slate-300 text-slate-700 hover:border-slate-400"
@@ -296,7 +296,7 @@ export function UserForm({
               <button
                 type="button"
                 onClick={onClearHealth}
-                className="text-[11px] font-medium text-slate-500 hover:text-slate-800 px-1.5 py-0.5 rounded hover:bg-slate-100 transition"
+                className="inline-flex items-center min-h-[38px] text-xs font-medium text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 transition"
               >
                 Temizle
               </button>
@@ -375,7 +375,7 @@ export function UserForm({
             min={30}
             max={250}
             step="0.5"
-            placeholder={String(profile.weightKg)}
+            placeholder={profile.weightKg > 0 ? String(profile.weightKg) : "Örn. 64"}
             value={profile.targetWeightKg ?? ""}
             onChange={(e) =>
               onChange({
@@ -453,7 +453,7 @@ export function UserForm({
                 key={eq.value}
                 type="button"
                 onClick={() => toggleEquipment(eq.value)}
-                className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                className={`min-h-[40px] rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
                   active
                     ? "bg-emerald-50 border-emerald-500 text-emerald-800"
                     : "bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300"

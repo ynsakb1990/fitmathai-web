@@ -44,12 +44,12 @@ export interface DailyPlan {
   day: string;
   targetCalories: number;
   meals: {
-    breakfast: MealOption;
-    lunch: MealOption;
-    dinner: MealOption;
-    snack: MealOption;
+    breakfast: MealOption | null;
+    lunch: MealOption | null;
+    dinner: MealOption | null;
+    snack: MealOption | null;
   };
-  workout: ExerciseItem;
+  workout: ExerciseItem | null;
 }
 
 export const MEAL_POOL: Record<'breakfast' | 'lunch' | 'dinner' | 'snack', MealOption[]> = {
@@ -203,7 +203,8 @@ function filterMeals(pool: MealOption[], profile: UserProfile): MealOption[] {
     return !hasAllergen && !hasConditionConflict;
   });
 
-  return safe.length > 0 ? safe : pool;
+  // Güvenlik: Alerji/kısıtlarla uyumlu tarif yoksa asla alerjenli havuza geri dönme
+  return safe;
 }
 
 function filterWorkouts(profile: UserProfile): ExerciseItem[] {
@@ -233,12 +234,17 @@ export function buildPersonalizedPlan(profile: UserProfile): DailyPlan[] {
       day,
       targetCalories,
       meals: {
-        breakfast: breakfasts[offset % breakfasts.length],
-        lunch: lunches[(offset + 1) % lunches.length],
-        dinner: dinners[(offset + 2) % dinners.length],
-        snack: snacks[(offset + 3) % snacks.length],
+        breakfast:
+          breakfasts.length > 0 ? breakfasts[offset % breakfasts.length] : null,
+        lunch:
+          lunches.length > 0 ? lunches[(offset + 1) % lunches.length] : null,
+        dinner:
+          dinners.length > 0 ? dinners[(offset + 2) % dinners.length] : null,
+        snack:
+          snacks.length > 0 ? snacks[(offset + 3) % snacks.length] : null,
       },
-      workout: workouts[(offset + 4) % workouts.length],
+      workout:
+        workouts.length > 0 ? workouts[(offset + 4) % workouts.length] : null,
     };
   });
 }

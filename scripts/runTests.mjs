@@ -225,8 +225,8 @@ test("10. Haftalık plan testi (seviye/ekipman filtresi + dinlenme günü)", () 
   assert.ok(dSrc.includes("(tahmini / yaklaşık)"));
 });
 
-// 11. Profil kayıt ve adaptif takip testi
-test("11. Profil kayıt ve adaptif takip testi (boş gün, ardışık tarih, localStorage)", () => {
+// 11. Profil kayıt ve adaptif takip testi (5 öğün + spor)
+test("11. Profil kayıt ve adaptif takip testi (5 öğün, boş gün, ardışık tarih, localStorage)", () => {
   const pageSrc = fs.readFileSync("src/app/page.tsx", "utf8");
   assert.ok(pageSrc.includes('"fitmathai_profile_v1"'));
   assert.ok(pageSrc.includes('"fitmathai_tracker_v1"'));
@@ -234,7 +234,14 @@ test("11. Profil kayıt ve adaptif takip testi (boş gün, ardışık tarih, loc
     dayIndex: 1,
     dateISO: "2026-12-30",
     targetKcal: 2000,
-    checks: { "Kahvaltı": false, "Öğle": false, "Akşam": false, "Ara Öğün": false, exercise: false },
+    checks: {
+      "Kahvaltı": false,
+      "Sabah Ara Öğünü": false,
+      "Öğle": false,
+      "İkindi Ara Öğünü": false,
+      "Akşam": false,
+      exercise: false,
+    },
     actualKcal: 0,
   };
   assert.equal(
@@ -249,10 +256,17 @@ test("11. Profil kayıt ve adaptif takip testi (boş gün, ardışık tarih, loc
   );
   const doneRow = {
     ...empty,
-    checks: { "Kahvaltı": true, "Öğle": true, "Akşam": false, "Ara Öğün": true, exercise: true },
+    checks: {
+      "Kahvaltı": true,
+      "Sabah Ara Öğünü": true,
+      "Öğle": true,
+      "İkindi Ara Öğünü": true,
+      "Akşam": false,
+      exercise: true,
+    },
     actualKcal: 2500,
   };
-  assert.equal(computeDayAdherencePct(doneRow), 80);
+  assert.equal(computeDayAdherencePct(doneRow), 83);
   assert.equal(estimateActualKcalFromChecks(empty), 0);
   const seq = normalizeSequentialDates([doneRow, { ...empty, dayIndex: 2 }], "2026-12-30");
   assert.equal(seq[0].dateISO, "2026-12-30");
@@ -265,7 +279,19 @@ test("12. Mobil uyumluluk, tek ana program ve hash kaldırma kontrolü", () => {
   assert.equal(pageSrc.includes("İmza: {profileSignature}"), false, "Profil hash ekrandan kaldırılmış olmalı");
   assert.equal(pageSrc.includes("<ScaledDietSection"), false, "İkinci yinelenen diyet bölümü kaldırılmış olmalı");
   assert.ok(pageSrc.includes("hideLegacyMeals={true}"), "ResultsDashboard eski öğün kopyalarını gizlemeli");
-  assert.ok(pageSrc.includes("200 Tarif Havuzu"), "Hero rozeti 200 olmalı");
+  assert.ok(
+    pageSrc.includes("{ALL_RECIPES.length} Tarif Havuzu"),
+    "Hero rozeti gerçek veri sayısını (ALL_RECIPES.length) göstermeli"
+  );
+  assert.equal(
+    pageSrc.includes("effectiveProfile"),
+    false,
+    "Sahte 170/70/25 effectiveProfile fallback kaldırılmış olmalı"
+  );
+  assert.ok(
+    pageSrc.includes("ALL_RECIPES.map((r) =>"),
+    "ClinicalSwapAccordion tek kaynak ALL_RECIPES kullanmalı"
+  );
 
   const secretPatterns = [/sk-[a-zA-Z0-9]{20,}/, /AIza[0-9A-Za-z\-_]{30,}/, /ghp_[a-zA-Z0-9]{20,}/];
   const walk = (dir) => {
@@ -322,6 +348,37 @@ test("14. Kaynak düzeyinde Atwater (4P+4K+9Y) ve dinlenme/aktif spor ayrımı",
   for (const abbr of ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"]) {
     assert.ok(intSrc.includes(`"${abbr}"`), `IntegratedDailyProgramSection gün eksik: ${abbr}`);
   }
+});
+
+// 15. Sert alerji güvenliği (sıfır alerjenli geri dönüş) ve esneme/dinlenme ayrımı
+test("15. Sert alerji güvenliği (geri dönüş yok) ve esneme/dinlenme günü ayrımı", () => {
+  for (const file of ["src/lib/integratedProgramEngine.ts", "src/lib/planEngine.ts"]) {
+    const src = fs.readFileSync(file, "utf8");
+    assert.equal(
+      src.includes("safePool.length > 0 ? safePool : pool"),
+      false,
+      `${file} içinde alerjenli havuza geri dönüş kalmamalı`
+    );
+    assert.equal(
+      src.includes("safe.length > 0 ? safe : pool"),
+      false,
+      `${file} içinde alerjenli havuza geri dönüş kalmamalı`
+    );
+  }
+  const wSrc = fs.readFileSync("src/lib/workoutEngine.ts", "utf8");
+  assert.equal(
+    wSrc.includes('makeDay("Çarşamba", "Aktif Toparlanma", true'),
+    false,
+    "Çarşamba esneme/mobilite günü tam dinlenme günü olarak işaretlenmemeli"
+  );
+  assert.ok(
+    wSrc.includes('makeDay("Pazar", "Dinlenme", true, [])'),
+    "Pazar tam dinlenme günü olmalı"
+  );
+  assert.ok(
+    wSrc.includes("tam dinlenme günü değildir"),
+    "Çarşamba esneme/mobilite notu tam dinlenme olmadığını belirtmeli"
+  );
 });
 
 console.log(`=== SONUÇ: ${passed} BAŞARILI / ${failed} BAŞARISIZ ===`);

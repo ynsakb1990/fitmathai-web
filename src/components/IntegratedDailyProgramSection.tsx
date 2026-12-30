@@ -7,26 +7,39 @@ import {
   ChevronUp,
   Info,
   RefreshCw,
+  ShieldAlert,
   ShieldCheck,
   Utensils,
 } from "lucide-react";
-import type {
-  IntegratedDailyTotals,
-  IntegratedFilterAudit,
-  IntegratedMealSlotEntry,
+import {
+  MAX_REALISTIC_SCALE,
+  MIN_REALISTIC_SCALE,
+  type IntegratedDailyTotals,
+  type IntegratedFilterAudit,
+  type IntegratedMealSlotEntry,
+  type MacroOptimizationReport,
 } from "@/lib/recipeScaler";
-import { validateNutrition } from "@/engine/nutritionEngine";
+import { validateNutrition, type MacroTargets } from "@/engine/nutritionEngine";
 import { RecipeCard } from "@/components/RecipeCard";
 import type { RecipeItem } from "@/data/recipes";
 
 export interface IntegratedDailyProgramProps {
   activeDayIndex: number;
   dailyTargetKcal: number;
+  targetMacros?: MacroTargets;
   entries: IntegratedMealSlotEntry[];
   totals: IntegratedDailyTotals;
   filterAudit: IntegratedFilterAudit;
+  programBlocked?: boolean;
+  blockReason?: string | null;
+  clampedSlotCount?: number;
+  optimizationReport?: MacroOptimizationReport;
   swapFocus?: "high_satiety_low_gi" | "balanced_protein" | "standard";
   onSwapSlot: (slotKey: IntegratedMealSlotEntry["slotKey"]) => void;
+  onApplyRecommendedSwap?: (
+    slotKey: IntegratedMealSlotEntry["slotKey"],
+    recipeId: string
+  ) => void;
   onSelectDay?: (dayIndex: number) => void;
 }
 
@@ -52,24 +65,48 @@ const SWAP_FOCUS_BADGE: Record<
 export function IntegratedDailyProgramSection({
   activeDayIndex,
   dailyTargetKcal,
+  targetMacros,
   entries,
   totals,
   filterAudit,
+  programBlocked = false,
+  blockReason = null,
+  clampedSlotCount = 0,
+  optimizationReport,
   swapFocus = "standard",
   onSwapSlot,
+  onApplyRecommendedSwap,
   onSelectDay,
 }: IntegratedDailyProgramProps) {
   const [openInstructions, setOpenInstructions] = useState<Record<string, boolean>>({});
   const [showExcluded, setShowExcluded] = useState(false);
+  const [showOptimizationDetails, setShowOptimizationDetails] = useState(false);
+
+  const validMealsOnly = entries
+    .map((e) => e.item)
+    .filter((m): m is NonNullable<typeof m> => m !== null);
+
   const validation = validateNutrition(
-    entries.map((e) => ({
-      calories: e.item.scaledCaloriesKcal,
-      protein: e.item.scaledProteinG,
-      carbs: e.item.scaledCarbsG,
-      fat: e.item.scaledFatG,
+    validMealsOnly.map((item) => ({
+      calories: item.scaledCaloriesKcal,
+      protein: item.scaledProteinG,
+      carbs: item.scaledCarbsG,
+      fat: item.scaledFatG,
     })),
-    dailyTargetKcal
+    dailyTargetKcal,
+    targetMacros
   );
+
+  const invalidReasons = [...validation.failureReasons];
+  if (clampedSlotCount > 0 && !validation.validCalorieTarget) {
+    invalidReasons.push(
+      `Gerçekçi porsiyon sınırı (${MIN_REALISTIC_SCALE.toFixed(2).replace(".", ",")}x–${MAX_REALISTIC_SCALE.toFixed(2).replace(".", ",")}x) aşılmadı`
+    );
+  }
+
+  const isPlanVerified =
+    !programBlocked && validation.valid && validMealsOnly.length === 5;
+
   const currentDayInfo =
     WEEK_DAYS[((activeDayIndex - 1) % 7 + 7) % 7] ?? WEEK_DAYS[0];
 
@@ -79,7 +116,7 @@ export function IntegratedDailyProgramSection({
         <div className="space-y-0.5">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="flex items-center gap-2 text-base sm:text-lg font-bold text-slate-900">
-              <Utensils className="h-5 w-5 text-emerald-600" />
+              <Utensils className="h-5 w-5 text-emerald-600 shrink-0" />
               Günlük 5 Öğünlük Diyet Programı ve Ölçeklenmiş Tarifler
             </h3>
             <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
@@ -113,6 +150,23 @@ export function IntegratedDailyProgramSection({
         </div>
       </div>
 
+      {/* Güvenli Filtreleme Yapılamadığında Program Durdurma Uyarısı */}
+      {programBlocked && (
+        <div
+          role="alert"
+          className="rounded-xl border-2 border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-950 space-y-1"
+        >
+          <div className="font-bold flex items-center gap-1.5 text-rose-900">
+            <ShieldAlert className="h-4 w-4 text-rose-600 shrink-0" />
+            Güvenli Filtreleme Tamamlanamadı — Program Durduruldu
+          </div>
+          <p className="leading-relaxed">
+            {blockReason ??
+              "Seçili alerji ve kısıtlarla uyumlu güvenli 5 öğün oluşturulamadı. Güvenlik gereği otomatik öneri durduruldu; lütfen uzman değerlendirmesine başvurun."}
+          </p>
+        </div>
+      )}
+
       {/* 7 Benzersiz Gün Seçici (Tek Merkezi 5 Öğünlü Veri Kaynağı) */}
       {onSelectDay && (
         <div
@@ -131,7 +185,7 @@ export function IntegratedDailyProgramSection({
                 aria-selected={isActive}
                 onClick={() => onSelectDay(d.dayIndex)}
                 title={`${d.full} (5 öğünlü tam program)`}
-                className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+                className={`min-h-[40px] min-w-[44px] rounded-lg border px-3 py-2 text-xs font-semibold transition ${
                   isActive
                     ? "border-emerald-700 bg-emerald-700 text-white shadow-sm"
                     : "border-slate-200 bg-slate-50 text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/50"
@@ -147,9 +201,9 @@ export function IntegratedDailyProgramSection({
         </div>
       )}
 
-      {/* Günlük Toplam vs Hedef & Atwater Makro Enerji Farkı */}
+      {/* Günlük Toplam vs Hedef (Kalori + Makro) & Atwater Doğrulama Kapısı */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-        <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 flex items-center justify-between gap-2">
+        <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
           <span className="text-slate-600">Hedef vs Öğün Toplamı</span>
           <span className="font-mono font-bold text-slate-900">
             {totals.calories} / {dailyTargetKcal} kcal (
@@ -164,26 +218,160 @@ export function IntegratedDailyProgramSection({
             )
           </span>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 flex items-center justify-between gap-2">
-          <span className="text-slate-600">Atwater (4P+4K+9Y) Sağlaması</span>
+        <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-slate-600">Atwater & Hedef Doğrulaması</span>
           <span className="font-mono font-bold text-slate-900">
             {validation.macroCalories} kcal (Fark:{" "}
             {validation.macroDifference > 0 ? "+" : ""}
             {validation.macroDifference} kcal) ·{" "}
             <span
               className={
-                validation.valid ? "text-emerald-700" : "text-rose-700"
+                isPlanVerified ? "text-emerald-700" : "text-rose-700"
               }
             >
-              {validation.valid ? "Doğrulandı" : "Doğrulama Hatası"}
+              {isPlanVerified ? "Doğrulandı" : "Doğrulanmadı (Geçersiz)"}
             </span>
           </span>
         </div>
       </div>
 
+      {/* Makro Hedef Kontrolü & Doğrulama Gerekçesi */}
+      {validation.macroChecks && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+          {(
+            [
+              ["Protein", validation.macroChecks.protein],
+              ["Karbonhidrat", validation.macroChecks.carbs],
+              ["Yağ", validation.macroChecks.fat],
+            ] as const
+          ).map(([label, chk]) => (
+            <div
+              key={label}
+              className={`rounded-xl border px-3 py-2 flex items-center justify-between gap-2 ${
+                chk.valid
+                  ? "border-emerald-200 bg-emerald-50/50 text-emerald-900"
+                  : "border-amber-300 bg-amber-50/70 text-amber-950"
+              }`}
+            >
+              <span className="font-semibold">{label}</span>
+              <span className="font-mono">
+                {chk.actual}g / {chk.target}g ({chk.deviationPct > 0 ? "+" : ""}
+                {chk.deviationPct}%)
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {optimizationReport &&
+        optimizationReport.appliedSwaps.length > 0 &&
+        !programBlocked && (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 px-3.5 py-2.5 text-xs text-emerald-950 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 font-semibold text-emerald-900">
+                <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+                <span>
+                  Çok Öğünlü Makro Optimizasyonu: {optimizationReport.appliedSwaps.length}{" "}
+                  öğün makro dengesine göre iyileştirildi (Alerji ve kısıtlar korundu)
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowOptimizationDetails((v) => !v)}
+                className="min-h-[34px] rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-50 transition"
+              >
+                {showOptimizationDetails ? "Özetle ▲" : "Değişiklikleri Gör ▼"}
+              </button>
+            </div>
+
+            {showOptimizationDetails && (
+              <ul className="space-y-1.5 border-t border-emerald-200/80 pt-2 text-[11px] text-emerald-900">
+                {optimizationReport.appliedSwaps.map((step, idx) => (
+                  <li key={`${step.slotKey}-${step.suggestedRecipeId}-${idx}`} className="leading-relaxed">
+                    • {step.explanation}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+
+      {!isPlanVerified && invalidReasons.length > 0 && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-950 space-y-2">
+          <div className="font-bold flex items-center gap-1.5">
+            <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+            Plan Neden Doğrulanmadı?
+          </div>
+          {optimizationReport && optimizationReport.diagnostics.length > 0 ? (
+            <ul className="space-y-1.5 text-amber-900">
+              {optimizationReport.diagnostics.map((diag) => (
+                <li
+                  key={diag.metric}
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-lg border border-amber-200/80 bg-white/70 px-2.5 py-2"
+                >
+                  <div className="space-y-0.5 leading-relaxed">
+                    <div>
+                      <strong>{diag.label}:</strong> {diag.reason}
+                    </div>
+                    {diag.recommendedSwap && (
+                      <div className="text-[11px] text-emerald-900">
+                        <strong>Önerilen güvenli alternatif:</strong>{" "}
+                        {diag.recommendedSwap.reason}
+                      </div>
+                    )}
+                  </div>
+                  {diag.recommendedSwap && onApplyRecommendedSwap && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onApplyRecommendedSwap(
+                          diag.recommendedSwap!.slotKey,
+                          diag.recommendedSwap!.recipe.id
+                        )
+                      }
+                      className="shrink-0 min-h-[38px] rounded-lg bg-emerald-700 hover:bg-emerald-800 px-3 py-1.5 text-[11px] font-semibold text-white transition"
+                    >
+                      Alternatifi Uygula
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-amber-900 leading-relaxed">
+              {invalidReasons.join(" • ")}. Gerçekçi mutfak porsiyonları (
+              {MIN_REALISTIC_SCALE.toFixed(2).replace(".", ",")}x–
+              {MAX_REALISTIC_SCALE.toFixed(2).replace(".", ",")}x) yapay olarak
+              büyütülmediği için bu kombinasyon tüm kalori/makro hedeflerini
+              karşılamamaktadır; öğün kartlarındaki{" "}
+              <strong>&ldquo;Tarifi Değiştir&rdquo;</strong> butonuyla farklı tarif
+              deneyebilir veya uzman desteği alabilirsiniz.
+            </p>
+          )}
+        </div>
+      )}
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {entries.map((entry) => {
           const item = entry.item;
+          if (!item) {
+            return (
+              <div
+                key={`${entry.slotKey}-missing`}
+                className="rounded-2xl border border-rose-300 bg-rose-50/70 p-4 flex flex-col justify-between gap-2 text-xs text-rose-900"
+              >
+                <div className="font-bold flex items-center gap-1.5">
+                  <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+                  {entry.label} (%{Math.round(entry.share * 100)}) — Uygun Tarif Bulunamadı
+                </div>
+                <p className="text-rose-800 leading-relaxed">
+                  {entry.missingReason ??
+                    "Seçtiğiniz alerjen ve kısıtlara uygun güvenli tarif bulunamadı. Güvenlik gereği alerjenli tarif önerilmemiştir."}
+                </p>
+              </div>
+            );
+          }
+
           const isOpen = Boolean(openInstructions[entry.slotKey]);
           const cardRecipe: RecipeItem = {
             ...item,
@@ -209,25 +397,26 @@ export function IntegratedDailyProgramSection({
 
               <RecipeCard recipe={cardRecipe} />
 
-              <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px]">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-800">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs">
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 font-semibold text-emerald-800">
                     {item.portionLabel}
+                    {item.wasScaleClamped ? " (sınırda)" : ""}
                   </span>
                   {item.isSafeForProfile ? (
-                    <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-white px-2 py-0.5 font-medium text-emerald-700">
+                    <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-white px-2 py-1 font-medium text-emerald-700">
                       <ShieldCheck className="h-3 w-3" />
                       Filtreye Uygun
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 font-semibold text-rose-700">
+                    <span className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-2 py-1 font-semibold text-rose-700">
                       <AlertTriangle className="h-3 w-3" />
                       {item.blockedReasons.join(", ")}
                     </span>
                   )}
                 </div>
 
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() =>
@@ -236,21 +425,21 @@ export function IntegratedDailyProgramSection({
                         [entry.slotKey]: !prev[entry.slotKey],
                       }))
                     }
-                    className="inline-flex items-center gap-0.5 rounded-lg border border-slate-200 bg-white px-2 py-1 font-medium text-slate-700 hover:bg-slate-100 transition"
+                    className="inline-flex items-center gap-1 min-h-[38px] rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 transition"
                   >
                     Hazırlanış
                     {isOpen ? (
-                      <ChevronUp className="h-3 w-3" />
+                      <ChevronUp className="h-3.5 w-3.5" />
                     ) : (
-                      <ChevronDown className="h-3 w-3" />
+                      <ChevronDown className="h-3.5 w-3.5" />
                     )}
                   </button>
                   <button
                     type="button"
                     onClick={() => onSwapSlot(entry.slotKey)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-white px-2.5 py-1 font-semibold text-emerald-800 hover:bg-emerald-50 transition"
+                    className="inline-flex items-center gap-1.5 min-h-[38px] rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 transition"
                   >
-                    <RefreshCw className="h-3 w-3" />
+                    <RefreshCw className="h-3.5 w-3.5" />
                     Tarifi Değiştir
                   </button>
                 </div>
@@ -286,14 +475,14 @@ export function IntegratedDailyProgramSection({
               {filterAudit.excludedCount} elendi
             </span>{" "}
             <span className="text-slate-500">
-              (Eğitsel karar destek kuralları; klinik olarak doğrulanmamıştır.)
+              (Eğitsel prototip kurallarıdır; klinik onaylı değildir ve uzman değerlendirmesi gerektirir.)
             </span>
           </div>
           {filterAudit.excludedCount > 0 && (
             <button
               type="button"
               onClick={() => setShowExcluded((v) => !v)}
-              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-100"
+              className="min-h-[38px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
             >
               {showExcluded ? "Elenenleri Gizle" : "Elenenleri Göster"}
             </button>

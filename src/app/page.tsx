@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import recipesData from "@/data/recipes.json";
 import { AdherenceTrackerTable } from "@/components/AdherenceTrackerTable";
 import { IntegratedDailyProgramSection } from "@/components/IntegratedDailyProgramSection";
+import { ResearchAnalyticsModule } from "@/components/ResearchAnalyticsModule";
 import { WellnessDashboard } from "@/components/WellnessDashboard";
 import {
   ClinicalSwapAccordion,
@@ -27,6 +28,7 @@ import {
 } from "@/lib/recipeEvaluator";
 import {
   addDaysToISODate,
+  createEmptyChecks,
   normalizeSequentialDates,
   type DailyChecklistRow,
   type MealSlot,
@@ -55,6 +57,7 @@ import {
 import { ALL_RECIPES } from "@/data/recipes";
 import {
   buildFiveMealProgram,
+  scaleRecipeForTarget,
   type IntegratedMealSlotEntry,
 } from "@/lib/recipeScaler";
 import {
@@ -79,21 +82,28 @@ const INITIAL_PROFILE: UserProfile = {
   diseases: [],
 };
 
-function validateProfileInput(p: UserProfile): string | null {
+function getMissingProfileFields(p: UserProfile): string[] {
+  const missing: string[] = [];
   if (!Number.isFinite(p.heightCm) || p.heightCm < 120 || p.heightCm > 230) {
-    return "Lütfen geçerli bir boy değeri girin (120–230 cm).";
+    missing.push("Boy (120–230 cm)");
   }
   if (!Number.isFinite(p.weightKg) || p.weightKg < 30 || p.weightKg > 250) {
-    return "Lütfen geçerli bir kilo değeri girin (30–250 kg).";
+    missing.push("Kilo (30–250 kg)");
   }
-  if (!Number.isFinite(p.age) || p.age < 12 || p.age > 100) {
-    return "Lütfen geçerli bir yaş değeri girin (12–100).";
+  if (!Number.isFinite(p.age) || !Number.isInteger(p.age) || p.age < 12 || p.age > 100) {
+    missing.push("Yaş (12–100 tam sayı)");
   }
-  return null;
+  return missing;
+}
+
+function validateProfileInput(p: UserProfile): string | null {
+  const missing = getMissingProfileFields(p);
+  if (missing.length === 0) return null;
+  return `Eksik veya geçersiz bilgiler: ${missing.join(", ")}.`;
 }
 
 function isProfileComplete(p: UserProfile): boolean {
-  return validateProfileInput(p) === null;
+  return getMissingProfileFields(p).length === 0;
 }
 
 const RECIPES: Recipe[] = recipesData as Recipe[];
@@ -145,13 +155,7 @@ function createInitialDayOneRow(targetKcal: number, dateISO: string): DailyCheck
     dayIndex: 1,
     dateISO,
     targetKcal,
-    checks: {
-      "Kahvaltı": false,
-      "Öğle": false,
-      "Akşam": false,
-      "Ara Öğün": false,
-      exercise: false,
-    },
+    checks: createEmptyChecks(),
     actualKcal: 0,
   };
 }
@@ -287,6 +291,9 @@ export default function HomePage() {
   const [slotOffsets, setSlotOffsets] = useState<
     Partial<Record<IntegratedMealSlotEntry["slotKey"], number>>
   >({});
+  const [slotRecipeOverrides, setSlotRecipeOverrides] = useState<
+    Partial<Record<IntegratedMealSlotEntry["slotKey"], string>>
+  >({});
   const [darkMode, setDarkMode] = useState(false);
   const [planVariant, setPlanVariant] = useState(0);
 
@@ -366,42 +373,51 @@ export default function HomePage() {
   const [strictMode, setStrictMode] = useState(false);
   const resultsRef = useRef<HTMLDivElement>(null);
 
-  const effectiveProfile: UserProfile = useMemo(
-    () =>
-      isProfileComplete(profile)
-        ? profile
-        : { ...profile, heightCm: 170, weightKg: 70, age: 25 },
+  const missingProfileFields = useMemo(
+    () => getMissingProfileFields(profile),
     [profile]
   );
+  const validProfile: UserProfile | null =
+    missingProfileFields.length === 0 ? profile : null;
+
+  const nutritionCheck = useMemo(() => {
+    if (!validProfile) return null;
+    const activityMultiplier =
+      ACTIVITY_OPTIONS.find((opt) => opt.value === validProfile.activityLevel)
+        ?.multiplier ?? 1.55;
+    return calculateNutrition({
+      age: validProfile.age,
+      weight: validProfile.weightKg,
+      height: validProfile.heightCm,
+      gender: validProfile.gender === "kadin" ? "Kadın" : "Erkek",
+      activity: activityMultiplier,
+      goal:
+        validProfile.goal === "kilo_verme"
+          ? "Kilo Verme"
+          : validProfile.goal === "kas_kazanma"
+            ? "Kas Kazanma"
+            : "Form Koruma",
+      specialConditions: validProfile.specialFlags ?? [],
+      medications: validProfile.medications ?? "",
+      hasChronicDisease: validProfile.diseases.length > 0,
+    });
+  }, [validProfile]);
+
+  const isExpertBlocked = nutritionCheck?.status === "expert_required";
 
   const baseMathPlan = useMemo(
-    () => calculateMathPlan(effectiveProfile),
-    [effectiveProfile]
-  );
-
-  const nutritionCheck = useMemo(
-    () =>
-      calculateNutrition({
-        age: effectiveProfile.age,
-        weight: effectiveProfile.weightKg,
-        height: effectiveProfile.heightCm,
-        gender: effectiveProfile.gender === "kadin" ? "Kadın" : "Erkek",
-        activity: baseMathPlan.activityMultiplier,
-        goal:
-          effectiveProfile.goal === "kilo_verme"
-            ? "Kilo Verme"
-            : effectiveProfile.goal === "kas_kazanma"
-              ? "Kas Kazanma"
-              : "Form Koruma",
-        specialConditions: effectiveProfile.specialFlags ?? [],
-        medications: effectiveProfile.medications ?? "",
-        hasChronicDisease: effectiveProfile.diseases.length > 0,
-      }),
-    [effectiveProfile, baseMathPlan.activityMultiplier]
+    () => (validProfile && !isExpertBlocked ? calculateMathPlan(validProfile) : null),
+    [validProfile, isExpertBlocked]
   );
 
   // Tek birleştirilmiş effect: ilk açılışta localStorage doğrulama + profil değişiminde tam sıfırlama
   useEffect(() => {
+    if (!baseMathPlan) {
+      setTrackerRows([]);
+      setTrackerHydrated(true);
+      return;
+    }
+
     const todayISO = getTodayISO();
 
     if (prevProfileKeyRef.current === null) {
@@ -467,11 +483,11 @@ export default function HomePage() {
         // storage kotası doluysa atla
       }
     }
-  }, [profileKey, baseMathPlan.targetCalories]);
+  }, [profileKey, baseMathPlan]);
 
   // Herhangi bir satır değişiminde localStorage'ı { profileKey, rows } formatında güncelle
   useEffect(() => {
-    if (!trackerHydrated) return;
+    if (!trackerHydrated || !validProfile) return;
     if (prevProfileKeyRef.current !== profileKey) return;
     try {
       const payload: TrackerStoragePayload = { profileKey, rows: trackerRows };
@@ -479,7 +495,7 @@ export default function HomePage() {
     } catch {
       // Depolama kotası/erişim hatalarını sessizce yut
     }
-  }, [trackerRows, profileKey, trackerHydrated]);
+  }, [trackerRows, profileKey, trackerHydrated, validProfile]);
 
   const handleClearHealth = () => {
     setProfile((prev) => ({ ...prev, allergies: [], diseases: [] }));
@@ -515,30 +531,41 @@ export default function HomePage() {
   }, [selectedMeal, selectedExercise]);
 
   const mathPlan = useMemo(
-    () => calculateMathPlan(effectiveProfile, adaptedOverride?.targetCalories),
-    [effectiveProfile, adaptedOverride]
+    () =>
+      validProfile && !isExpertBlocked
+        ? calculateMathPlan(validProfile, adaptedOverride?.targetCalories)
+        : null,
+    [validProfile, isExpertBlocked, adaptedOverride]
   );
 
   const filterResult = useMemo(
     () =>
-      filterRecipesForUser(
-        RECIPES,
-        effectiveProfile,
-        mathPlan,
-        planVariant,
-        adaptedOverride?.swapFocus
-      ),
-    [effectiveProfile, mathPlan, planVariant, adaptedOverride]
+      validProfile && mathPlan && !isExpertBlocked
+        ? filterRecipesForUser(
+            RECIPES,
+            validProfile,
+            mathPlan,
+            planVariant,
+            adaptedOverride?.swapFocus
+          )
+        : null,
+    [validProfile, mathPlan, isExpertBlocked, planVariant, adaptedOverride]
   );
 
   const scalingResult = useMemo(
-    () => scaleMealPlan(filterResult.selectedByMeal, mathPlan),
-    [filterResult.selectedByMeal, mathPlan]
+    () =>
+      filterResult && mathPlan && !isExpertBlocked
+        ? scaleMealPlan(filterResult.selectedByMeal, mathPlan)
+        : null,
+    [filterResult, mathPlan, isExpertBlocked]
   );
 
   const workoutPlan = useMemo(
-    () => buildWorkoutPlan(effectiveProfile, mathPlan),
-    [effectiveProfile, mathPlan]
+    () =>
+      validProfile && mathPlan && !isExpertBlocked
+        ? buildWorkoutPlan(validProfile, mathPlan)
+        : null,
+    [validProfile, mathPlan, isExpertBlocked]
   );
 
   // Tek kaynak: formdaki alerji ve hastalık seçimlerini clinical evaluator ID'lerine eşle
@@ -639,6 +666,7 @@ export default function HomePage() {
   );
 
   const allEvaluatedRecipes = useMemo(() => {
+    if (!mathPlan) return [];
     const targetMealKcal = Math.round(mathPlan.targetCalories * 0.25);
     return evaluateRecipesForProfile({
       recipes: EVALUABLE_RECIPES,
@@ -646,7 +674,7 @@ export default function HomePage() {
       conditions: activeConditionIds,
       targetMealKcal,
     });
-  }, [evaluatorAllergies, activeConditionIds, mathPlan.targetCalories]);
+  }, [evaluatorAllergies, activeConditionIds, mathPlan]);
 
   const targetMealCaloriesByType = useMemo(() => {
     const map: Record<MealType, number> = {
@@ -655,91 +683,13 @@ export default function HomePage() {
       aksam: 500,
       ara_ogun: 200,
     };
-    for (const mt of mathPlan.mealTargets) {
-      map[mt.mealType] = mt.calories;
+    if (mathPlan) {
+      for (const mt of mathPlan.mealTargets) {
+        map[mt.mealType] = mt.calories;
+      }
     }
     return map;
-  }, [mathPlan.mealTargets]);
-
-  const clinicalSwapItems: RecipeDetail[] = useMemo(() => {
-    const mealLabelMap: Record<MealType, RecipeDetail["mealType"]> = {
-      kahvalti: "Kahvaltı",
-      ogle: "Öğle",
-      aksam: "Akşam",
-      ara_ogun: "Ara Öğün",
-    };
-
-    const roundGrams = (g: number) =>
-      g < 30 ? Math.max(1, Math.round(g)) : Math.round(g / 5) * 5;
-
-    return allEvaluatedRecipes.map((ev) => {
-      const full = RECIPES_BY_ID[ev.recipe.id];
-      const targetKcal = full
-        ? targetMealCaloriesByType[full.mealType] || 450
-        : 450;
-      const baseKcal = full
-        ? full.ingredients.reduce(
-            (s, i) => s + (i.caloriesPer100g * i.baseGrams) / 100,
-            0
-          )
-        : 0;
-      const rawScale = baseKcal > 0 ? targetKcal / baseKcal : 1;
-      const appliedScale = Math.min(3.0, Math.max(0.4, rawScale));
-
-      let kcalSum = 0;
-      let proteinSum = 0;
-      let carbSum = 0;
-      let fatSum = 0;
-
-      const ingredients = full
-        ? full.ingredients.map((ing) => {
-            const grams = roundGrams(ing.baseGrams * appliedScale);
-            const ratio = grams / 100;
-            kcalSum += ing.caloriesPer100g * ratio;
-            proteinSum += ing.proteinPer100g * ratio;
-            carbSum += ing.carbsPer100g * ratio;
-            fatSum += ing.fatPer100g * ratio;
-            return { name: ing.name, grams };
-          })
-        : [];
-
-      const kcal = Math.round(kcalSum);
-      const deviationPct =
-        targetKcal > 0
-          ? Math.round(((kcal - targetKcal) / targetKcal) * 1000) / 10
-          : ev.deviationFromTargetPct;
-
-      const swapLabel =
-        ev.suggestedSwaps.length > 0
-          ? ev.suggestedSwaps.join(", ")
-          : undefined;
-      const swapNote =
-        ev.suggestedSwaps.length > 0
-          ? `${ev.suggestedSwaps.join(" • ")}${
-              ev.reasons.length > 0 ? ` (${ev.reasons.join("; ")})` : ""
-            }`
-          : ev.reasons.length > 0
-          ? ev.reasons.join(" • ")
-          : undefined;
-
-      return {
-        id: ev.recipe.id,
-        title: ev.recipe.title,
-        mealType: full ? mealLabelMap[full.mealType] : "Öğle",
-        baseGrams: ev.recipe.baseGrams,
-        kcal,
-        proteinG: Math.round(proteinSum * 10) / 10,
-        carbG: Math.round(carbSum * 10) / 10,
-        fatG: Math.round(fatSum * 10) / 10,
-        ingredients,
-        steps: full ? full.steps : [],
-        status: ev.status,
-        swapLabel,
-        swapNote,
-        deviationPct,
-      };
-    });
-  }, [allEvaluatedRecipes, targetMealCaloriesByType]);
+  }, [mathPlan]);
 
   const weightGoalType: GoalType =
     profile.goal === "kilo_verme"
@@ -750,16 +700,18 @@ export default function HomePage() {
 
   const weightGoalPlan = useMemo(
     () =>
-      calculateWeightGoalPlan({
-        heightCm: effectiveProfile.heightCm,
-        weightKg: effectiveProfile.weightKg,
-        age: effectiveProfile.age,
-        sex: effectiveProfile.gender === "kadin" ? "female" : "male",
-        activityMultiplier: mathPlan.activityMultiplier,
-        goal: weightGoalType,
-        customTargetWeightKg: effectiveProfile.targetWeightKg,
-      }),
-    [effectiveProfile, mathPlan.activityMultiplier, weightGoalType]
+      validProfile && mathPlan && !isExpertBlocked
+        ? calculateWeightGoalPlan({
+            heightCm: validProfile.heightCm,
+            weightKg: validProfile.weightKg,
+            age: validProfile.age,
+            sex: validProfile.gender === "kadin" ? "female" : "male",
+            activityMultiplier: mathPlan.activityMultiplier,
+            goal: weightGoalType,
+            customTargetWeightKg: validProfile.targetWeightKg,
+          })
+        : null,
+    [validProfile, mathPlan, isExpertBlocked, weightGoalType]
   );
 
   // Kişi değiştiğinde eski seçili gün, alternatif sıra, modal ve geçici durumları sıfırla
@@ -799,12 +751,76 @@ export default function HomePage() {
       diyabet: "Diyabet / İnsülin Direnci",
       kolesterol: "Hiperlipidemi",
       hipertansiyon: "Hipertansiyon",
+      bobrek: "Böbrek Rahatsızlığı",
+      ibs: "IBS (FODMAP)",
+      gut: "Gut / Yüksek Ürik Asit",
     };
     for (const d of profile.diseases) {
       if (map[d]) out.add(map[d]);
     }
     return Array.from(out);
   }, [profile.diseases]);
+
+  const clinicalSwapItems: RecipeDetail[] = useMemo(() => {
+    if (!mathPlan || isExpertBlocked) return [];
+
+    return ALL_RECIPES.map((r) => {
+      const scaled = scaleRecipeForTarget({
+        recipe: r,
+        dailyTargetKcal: mathPlan.targetCalories,
+        allergies: integratedAllergies,
+        conditions: integratedConditions,
+      });
+
+      const slotShare =
+        r.mealType === "Kahvaltı"
+          ? 0.25
+          : r.mealType === "Öğle"
+            ? 0.3
+            : r.mealType === "Akşam"
+              ? 0.25
+              : 0.1;
+      const slotTarget = Math.round(mathPlan.targetCalories * slotShare);
+      const deviationPct =
+        slotTarget > 0
+          ? Math.round(
+              ((scaled.scaledCaloriesKcal - slotTarget) / slotTarget) * 1000
+            ) / 10
+          : 0;
+
+      const ingredients = r.ingredientsSummary
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .map((name) => ({ name, grams: Math.round(100 * scaled.scaleFactor) }));
+
+      const steps = r.instructions
+        .split(".")
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      return {
+        id: r.id,
+        title: r.title,
+        mealType: r.mealType,
+        baseGrams: Math.round(100 * scaled.scaleFactor),
+        kcal: scaled.scaledCaloriesKcal,
+        proteinG: scaled.scaledProteinG,
+        carbG: scaled.scaledCarbsG,
+        fatG: scaled.scaledFatG,
+        ingredients:
+          ingredients.length > 0
+            ? ingredients
+            : [{ name: r.ingredientsSummary || r.title, grams: Math.round(100 * scaled.scaleFactor) }],
+        steps: steps.length > 0 ? steps : [r.instructions],
+        status: scaled.isSafeForProfile ? "safe" : "blocked",
+        swapNote: scaled.blockedReasons.length > 0
+          ? `${scaled.blockedReasons.join(" • ")} (Güvenlik gereği uygun olarak önerilmez)`
+          : scaled.crossContaminationNote,
+        deviationPct,
+      };
+    });
+  }, [mathPlan, integratedAllergies, integratedConditions]);
 
   const activeSwapFocus: "high_satiety_low_gi" | "balanced_protein" | "standard" =
     (adaptedOverride?.swapFocus as
@@ -814,31 +830,40 @@ export default function HomePage() {
 
   const fiveMealProgram = useMemo(
     () =>
-      buildFiveMealProgram({
-        recipes: ALL_RECIPES,
-        dailyTargetKcal: mathPlan.targetCalories,
-        dayIndex: activeDayIndex,
-        allergies: integratedAllergies,
-        conditions: integratedConditions,
-        swapFocus: activeSwapFocus,
-        slotOffsets,
-      }),
+      mathPlan && !isExpertBlocked
+        ? buildFiveMealProgram({
+            recipes: ALL_RECIPES,
+            dailyTargetKcal: mathPlan.targetCalories,
+            dayIndex: activeDayIndex,
+            allergies: integratedAllergies,
+            conditions: integratedConditions,
+            swapFocus: activeSwapFocus,
+            slotOffsets,
+            slotRecipeOverrides,
+            targetMacros: mathPlan.targetMacros,
+            expertBlocked: isExpertBlocked,
+          })
+        : null,
     [
-      mathPlan.targetCalories,
+      mathPlan,
+      isExpertBlocked,
       activeDayIndex,
       integratedAllergies,
       integratedConditions,
       activeSwapFocus,
       slotOffsets,
+      slotRecipeOverrides,
     ]
   );
 
   // Gün veya profil değiştiğinde bireysel tarif değiştirme ofsetlerini sıfırla
   useEffect(() => {
     setSlotOffsets({});
+    setSlotRecipeOverrides({});
   }, [profileKey, activeDayIndex, activeSwapFocus]);
 
   const handleResetTracker = () => {
+    if (!baseMathPlan) return;
     const today = getTodayISO();
     const freshRows = [
       createInitialDayOneRow(baseMathPlan.targetCalories, today),
@@ -907,13 +932,7 @@ export default function HomePage() {
         dayIndex: nextIndex,
         dateISO: addDaysToISODate(startDate, nextIndex - 1),
         targetKcal: adaptedTargetKcal,
-        checks: {
-          "Kahvaltı": false,
-          "Öğle": false,
-          "Akşam": false,
-          "Ara Öğün": false,
-          exercise: false,
-        },
+        checks: createEmptyChecks(),
         actualKcal: 0,
       };
       return [...normalized, nextRow];
@@ -981,7 +1000,7 @@ export default function HomePage() {
             <div className="hidden md:flex items-center gap-2 rounded-2xl bg-white/10 border border-white/20 px-4 py-3 text-sm">
               <Sparkles className="h-5 w-5 text-emerald-300 shrink-0" />
               <div>
-                <div className="font-bold">200 Tarif Havuzu</div>
+                <div className="font-bold">{ALL_RECIPES.length} Tarif Havuzu</div>
                 <div className="text-xs text-emerald-200">
                   Alerji & hastalık etiketli veri seti
                 </div>
@@ -1011,35 +1030,78 @@ export default function HomePage() {
           onSubmit={handleCalculate}
         />
 
-        {!hasCalculated ? (
-          <section className="rounded-2xl border border-dashed border-emerald-300 bg-emerald-50/50 p-8 text-center space-y-2">
+        {!hasCalculated || !validProfile || !nutritionCheck ? (
+          <section className="rounded-2xl border border-dashed border-emerald-300 bg-emerald-50/50 p-8 text-center space-y-2.5">
             <h2 className="text-lg font-bold text-slate-900">
               FITMATH AI&apos;ye Hoş Geldiniz
             </h2>
             <p className="text-sm text-slate-600 max-w-xl mx-auto">
-              Başlamak için yukarıdan <strong>boy, kilo, yaş</strong> ve sağlık
-              tercihlerinizi doldurup <strong>&ldquo;Programımı Hesapla&rdquo;</strong>{" "}
-              butonuna tıklayın. Örnek veya sahte profil verisi gösterilmez.
+              Başlamak için yukarıdan zorunlu bilgilerinizi doldurup{" "}
+              <strong>&ldquo;Programımı Hesapla&rdquo;</strong> butonuna
+              tıklayın. Eksik bilgi varken sahte veya varsayılan değerlerle
+              hesaplama üretilmez.
             </p>
-          </section>
-        ) : (
-          <>
-            {/* 18 yaş altı / özel durum / ilaç uzman desteği uyarısı (calculateNutrition -> expert_required) */}
-            {nutritionCheck.status === "expert_required" && (
-              <div
-                role="alert"
-                className="rounded-2xl border-2 border-amber-400 bg-amber-50 px-5 py-4 text-sm text-amber-950 shadow-sm"
-              >
-                <div className="font-bold">
-                  Uzman Değerlendirmesi Gerekli (Güvenlik Kuralı)
-                </div>
-                <p className="mt-1 text-amber-900">
-                  {nutritionCheck.message} Otomatik kalori açığı veya tıbbi diyet
-                  reçetesi üretilmemiştir; lütfen uzman hekim ve diyetisyene danışın.
-                </p>
+            {missingProfileFields.length > 0 && (
+              <div className="inline-flex flex-wrap items-center justify-center gap-1.5 pt-1 text-xs">
+                <span className="font-semibold text-amber-900">
+                  Eksik bilgiler:
+                </span>
+                {missingProfileFields.map((field) => (
+                  <span
+                    key={field}
+                    className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 font-medium text-amber-900"
+                  >
+                    {field}
+                  </span>
+                ))}
               </div>
             )}
+          </section>
+        ) : nutritionCheck.status === "expert_required" ? (
+          <section
+            ref={resultsRef}
+            role="alert"
+            aria-live="polite"
+            className="scroll-mt-20 rounded-2xl border-2 border-amber-400 bg-amber-50 p-6 sm:p-8 text-amber-950 shadow-sm space-y-4"
+          >
+            <div className="space-y-1">
+              <span className="inline-flex items-center rounded-full border border-amber-400 bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900">
+                Güvenlik Durdurucusu Aktif
+              </span>
+              <h2 className="text-lg sm:text-xl font-extrabold text-amber-950 pt-1">
+                Uzman Değerlendirmesi Gerekli — Otomatik Diyet ve Egzersiz Programı Durduruldu
+              </h2>
+            </div>
 
+            <p className="text-sm text-amber-900 leading-relaxed">
+              Güvenlik kurallarımız gereği bu profil için otomatik kalori açığı/fazlası,
+              kilo verme veya kas kazanma diyeti ve egzersiz reçetesi{" "}
+              <strong>üretilmemiştir</strong>. Lütfen kişiselleştirilmiş tıbbi beslenme ve
+              egzersiz planı için uzman hekim ve diyetisyene başvurun.
+            </p>
+
+            <ul className="list-disc pl-5 space-y-1.5 text-sm text-amber-950 bg-white/70 rounded-xl border border-amber-200 p-4">
+              {nutritionCheck.reasons.map((reason, idx) => (
+                <li key={idx} className="leading-relaxed">
+                  {reason}
+                </li>
+              ))}
+            </ul>
+
+            <p className="text-xs text-amber-800">
+              Bu uygulama TÜBİTAK 2204-A eğitsel matematik modelleme prototipidir; 18 yaş
+              altı bireyler, hamilelik/emzirme, yeme bozukluğu riski, düzenli ilaç kullanımı
+              veya kronik hastalık varlığında otomatik program oluşturmaz.
+            </p>
+          </section>
+        ) : !baseMathPlan ||
+          !mathPlan ||
+          !weightGoalPlan ||
+          !filterResult ||
+          !scalingResult ||
+          !workoutPlan ||
+          !fiveMealProgram ? null : (
+          <>
             {/* Canlı Günlük Dashboard, Su Takibi & Haftalık Kilo/Bel Grafiği */}
             <WellnessDashboard
               profileKey={profileKey}
@@ -1050,7 +1112,7 @@ export default function HomePage() {
             {/* Sağlıklı Hedef Kilo ve Program Süresi (7700 kcal/kg modeli) */}
             <WeightGoalSummaryCard
               plan={weightGoalPlan}
-              currentWeightKg={effectiveProfile.weightKg}
+              currentWeightKg={validProfile.weightKg}
             />
 
             {/* Günlük Program Takip Tablosu ve Ertesi Gün Adaptif Plan Motoru */}
@@ -1058,7 +1120,7 @@ export default function HomePage() {
               <AdherenceTrackerTable
                 rows={trackerRows}
                 baseDailyTargetKcal={baseMathPlan.targetCalories}
-                sex={effectiveProfile.gender === "kadin" ? "female" : "male"}
+                sex={validProfile.gender === "kadin" ? "female" : "male"}
                 goal={weightGoalType}
                 remainingDays={Math.max(
                   3,
@@ -1082,7 +1144,7 @@ export default function HomePage() {
                       setAdaptedOverride(null);
                       setPlanVariant(0);
                     }}
-                    className="rounded-lg border border-emerald-300 bg-white px-2.5 py-1 font-semibold text-emerald-800 hover:bg-emerald-100 transition"
+                    className="min-h-[38px] rounded-lg border border-emerald-300 bg-white px-3 py-1.5 font-semibold text-emerald-800 hover:bg-emerald-100 transition"
                   >
                     Temel Hedefe Dön
                   </button>
@@ -1095,23 +1157,44 @@ export default function HomePage() {
               <IntegratedDailyProgramSection
                 activeDayIndex={activeDayIndex}
                 dailyTargetKcal={mathPlan.targetCalories}
+                targetMacros={mathPlan.targetMacros}
                 entries={fiveMealProgram.entries}
                 totals={fiveMealProgram.totals}
                 filterAudit={fiveMealProgram.filterAudit}
+                programBlocked={fiveMealProgram.programBlocked}
+                blockReason={fiveMealProgram.blockReason}
+                clampedSlotCount={fiveMealProgram.clampedSlotCount}
+                optimizationReport={fiveMealProgram.optimizationReport}
                 swapFocus={activeSwapFocus}
                 onSelectDay={(dayIdx) => setActiveDayIndex(dayIdx)}
-                onSwapSlot={(slotKey) =>
+                onSwapSlot={(slotKey) => {
+                  setSlotRecipeOverrides((prev) => {
+                    const next = { ...prev };
+                    delete next[slotKey];
+                    return next;
+                  });
                   setSlotOffsets((prev) => ({
                     ...prev,
                     [slotKey]: (prev[slotKey] ?? 0) + 1,
-                  }))
-                }
+                  }));
+                }}
+                onApplyRecommendedSwap={(slotKey, recipeId) => {
+                  setSlotOffsets((prev) => {
+                    const next = { ...prev };
+                    delete next[slotKey];
+                    return next;
+                  });
+                  setSlotRecipeOverrides((prev) => ({
+                    ...prev,
+                    [slotKey]: recipeId,
+                  }));
+                }}
               />
 
               <ResultsDashboard
                 key={profileSignature}
                 profileSignature={profileSignature}
-                gender={effectiveProfile.gender}
+                gender={validProfile.gender}
                 mathPlan={mathPlan}
                 filterResult={filterResult}
                 scalingResult={scalingResult}
@@ -1135,6 +1218,9 @@ export default function HomePage() {
             />
           </>
         )}
+
+        {/* Araştırma & Algoritma Performans Analiz Modülü (Gerçek kullanıcı verilerinden tamamen izole) */}
+        <ResearchAnalyticsModule />
       </main>
 
       {/* Tarif Görseli Lightbox Modalı */}

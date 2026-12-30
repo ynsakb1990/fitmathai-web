@@ -225,7 +225,7 @@ function resolveRecipeImage(
 }
 
 function tHasMeat(s: string): boolean {
-  return /(^|[\s,.;])(et|eti|etli|dana|kuzu|kıyma|kıymalı|köfte|cağ)($|[\s,.;])/.test(
+  return /(^|[\s,.;])(dana|kuzu|kıyma|kıymalı|köfte|cağ|kuşbaşı|etli|etleri|eti)($|[\s,.;])/.test(
     s
   );
 }
@@ -236,33 +236,96 @@ function estimateMacros(mealType: MealType, rawText: string) {
     MealType,
     { kcal: number; p: number; c: number; f: number }
   > = {
-    "Kahvaltı": { kcal: 360, p: 16, c: 34, f: 16 },
-    "Ara Öğün": { kcal: 210, p: 7, c: 24, f: 9 },
-    "Öğle": { kcal: 520, p: 31, c: 52, f: 19 },
-    "Akşam": { kcal: 440, p: 28, c: 38, f: 17 },
+    "Kahvaltı": { kcal: 360, p: 18, c: 36, f: 12 },
+    "Ara Öğün": { kcal: 210, p: 9, c: 24, f: 6 },
+    "Öğle": { kcal: 520, p: 32, c: 54, f: 15 },
+    "Akşam": { kcal: 440, p: 29, c: 40, f: 13 },
   };
 
   const b = { ...baseByMeal[mealType] };
-  if (s.includes("somon") || s.includes("levrek") || s.includes("balık"))
-    b.p += 8;
-  if (s.includes("tavuk") || s.includes("hindi") || tHasMeat(s)) b.p += 6;
+
+  // Protein zenginliği (yağsız / yüksek protein kaynakları)
+  if (s.includes("somon") || s.includes("levrek") || s.includes("balık") || s.includes("balığ") || /(^|[\s,.;])ton($|[\s,.;])/.test(s)) {
+    b.p += 10;
+  }
+  if (s.includes("tavuk") || s.includes("hindi")) {
+    b.p += 9;
+  }
+  if (tHasMeat(s)) {
+    b.p += 7;
+  }
+  if (s.includes("yumurta") || s.includes("omlet") || s.includes("menemen") || s.includes("çılbır")) {
+    b.p += 5;
+  }
+  if (/(^|[\s,.;])(lor|lorla|lorlu)($|[\s,.;-])/.test(s) || s.includes("yoğurt") || s.includes("kefir") || s.includes("süt")) {
+    b.p += 4;
+  }
+  if (s.includes("nohut") || s.includes("mercimek") || s.includes("fasulye") || s.includes("barbunya") || s.includes("leblebi") || s.includes("kinoa")) {
+    b.p += 4;
+  }
+
+  // Yağ profili (yüksek yağlı vs yağsız/hafif tarif ayrımı)
   if (
     s.includes("kızart") ||
-    s.includes("tereyağı") ||
+    s.includes("tereyağ") ||
     s.includes("tahin") ||
-    s.includes("ceviz")
+    s.includes("ceviz") ||
+    s.includes("badem") ||
+    s.includes("fındık") ||
+    s.includes("fıstık ezmesi") ||
+    s.includes("avokado") ||
+    s.includes("kaymak") ||
+    s.includes("kaşar")
   ) {
     b.f += 6;
   }
   if (
+    s.includes("fırınlanmış elma") ||
+    s.includes("fırınlanmış armut") ||
+    s.includes("ayva") ||
+    s.includes("komposto") ||
+    s.includes("patlamış mısır") ||
+    s.includes("haşlanmış mısır") ||
+    s.includes("leblebi") ||
+    s.includes("tavuk göğsü") ||
+    s.includes("hindi") ||
+    s.includes("ton balığı") ||
+    s.includes("sebze çorbası") ||
+    s.includes("mercimek çorbası") ||
+    s.includes("haşlama") ||
+    s.includes("buğulama") ||
+    /(^|[\s,.;])(lor|lorla|lorlu)($|[\s,.;-])/.test(s)
+  ) {
+    b.f = Math.max(2, b.f - 4);
+  }
+
+  // Karbonhidrat profili
+  if (
     s.includes("pilav") ||
     s.includes("makarna") ||
+    s.includes("erişte") ||
     s.includes("börek") ||
     s.includes("bazlama") ||
-    s.includes("pişi")
+    s.includes("pişi") ||
+    s.includes("simit") ||
+    s.includes("poğaça") ||
+    s.includes("açma") ||
+    s.includes("kete") ||
+    s.includes("yulaf") ||
+    s.includes("sütlaç") ||
+    s.includes("irmik")
   ) {
-    b.c += 16;
+    b.c += 14;
+  } else if (
+    s.includes("salata") ||
+    s.includes("omlet") ||
+    s.includes("menemen") ||
+    s.includes("ızgara") ||
+    s.includes("sote")
+  ) {
+    b.c = Math.max(6, b.c - 8);
   }
+
   // Enerji değeri doğrudan Atwater (4P + 4K + 9Y) formülünden türetilir (sıfır tutarsızlık)
   const caloriesKcal = Math.round(b.p * 4 + b.c * 4 + b.f * 9);
   return { caloriesKcal, proteinG: b.p, carbsG: b.c, fatG: b.f };
@@ -276,8 +339,9 @@ function detectAllergens(rawText: string): string[] {
     s.includes("peynir") ||
     s.includes("süt") ||
     s.includes("yoğurt") ||
+    s.includes("yoğurd") ||
     s.includes("kefir") ||
-    s.includes("tereyağı") ||
+    s.includes("tereyağ") ||
     s.includes("ayran") ||
     s.includes("kaşar") ||
     /(^|[\s,.;])(lor|lorla|lorlu|labne|kaymak)($|[\s,.;-])/.test(s)
@@ -305,7 +369,7 @@ function detectAllergens(rawText: string): string[] {
   ) {
     out.add("Ağaç Yemişleri");
   }
-  if (s.includes("tahin") || s.includes("susam")) {
+  if (s.includes("tahin") || s.includes("susam") || s.includes("simit")) {
     out.add("Susam");
   }
   if (s.includes("soya") || s.includes("tofu") || s.includes("edamame")) {
@@ -313,6 +377,7 @@ function detectAllergens(rawText: string): string[] {
   }
   if (
     s.includes("balık") ||
+    s.includes("balığ") ||
     s.includes("somon") ||
     s.includes("levrek") ||
     /(^|[\s,.;])ton($|[\s,.;])/.test(s)
@@ -339,6 +404,9 @@ function detectCrossContamination(allergens: string[], rawText: string): string 
   if (allergens.includes("Susam") || allergens.includes("Ağaç Yemişleri") || allergens.includes("Yer Fıstığı")) {
     notes.push("Aynı üretim bandında iz miktarda kuruyemiş/susam bulunabilir.");
   }
+  if (allergens.includes("Balık") || allergens.includes("Kabuklu Deniz Ürünleri")) {
+    notes.push("Deniz ürünlerinde balık ve kabuklu deniz ürünleri arasında çapraz bulaşma riski olabilir.");
+  }
   if (s.includes("salça") || s.includes("sos") || s.includes("hazır")) {
     notes.push("Hazır sos/salçada gizli şeker, sodyum veya alerjen etiketini kontrol edin.");
   }
@@ -359,7 +427,7 @@ function detectChronicFlags(rawText: string): string[] {
     out.push("Diyabet / İnsülin Direnci");
   }
   if (
-    s.includes("tereyağı") ||
+    s.includes("tereyağ") ||
     s.includes("kuyruk") ||
     s.includes("sucuk") ||
     s.includes("kıyma") ||
@@ -371,6 +439,72 @@ function detectChronicFlags(rawText: string): string[] {
     /(^|[\s,.;])(tuz|tuzla|zeytin|zeytinli|salça|salçalı|turşu)/.test(s)
   ) {
     out.push("Hipertansiyon");
+  }
+  if (
+    s.includes("patates") ||
+    s.includes("muz") ||
+    s.includes("ıspanak") ||
+    s.includes("domates") ||
+    s.includes("salça") ||
+    s.includes("mercimek") ||
+    s.includes("nohut") ||
+    s.includes("fasulye") ||
+    s.includes("barbunya") ||
+    s.includes("ceviz") ||
+    s.includes("badem") ||
+    s.includes("fındık") ||
+    s.includes("peynir") ||
+    s.includes("süt") ||
+    s.includes("yoğurt") ||
+    s.includes("balık") ||
+    s.includes("somon") ||
+    s.includes("levrek") ||
+    tHasMeat(s)
+  ) {
+    out.push("Böbrek Rahatsızlığı");
+  }
+  if (
+    s.includes("soğan") ||
+    s.includes("sarımsak") ||
+    s.includes("elma") ||
+    s.includes("armut") ||
+    s.includes("mercimek") ||
+    s.includes("nohut") ||
+    s.includes("kuru fasulye") ||
+    s.includes("barbunya") ||
+    s.includes("bezelye") ||
+    s.includes("lahana") ||
+    s.includes("karnabahar") ||
+    s.includes("mantar") ||
+    s.includes("buğday") ||
+    s.includes("bulgur") ||
+    s.includes("makarna") ||
+    s.includes("süt") ||
+    s.includes("yoğurt") ||
+    /(^|[\s,.;])bal($|[\s,.;])/.test(s) ||
+    s.includes("kuru kayısı") ||
+    s.includes("kuru incir") ||
+    s.includes("kuru erik") ||
+    s.includes("kuru üzüm") ||
+    s.includes("hurma")
+  ) {
+    out.push("IBS (FODMAP)");
+  }
+  if (
+    s.includes("balık") ||
+    s.includes("balığ") ||
+    s.includes("somon") ||
+    s.includes("levrek") ||
+    /(^|[\s,.;])ton($|[\s,.;])/.test(s) ||
+    tHasMeat(s) ||
+    s.includes("mercimek") ||
+    s.includes("nohut") ||
+    s.includes("kuru fasulye") ||
+    s.includes("bezelye") ||
+    s.includes("ıspanak") ||
+    s.includes("mantar")
+  ) {
+    out.push("Gut / Yüksek Ürik Asit");
   }
   return out;
 }
@@ -423,7 +557,7 @@ function parseRawSection(
 const RAW_BREAKFAST = `
 1	Menemen	Domates, biber, yumurta, zeytinyağı. Biberi kavur, domatesi ekle, yumurtaları kırıp pişir.
 2	Peynirli omlet	2 yumurta, beyaz peynir, maydanoz. Yumurtayı çırp, peynirle karıştırıp tavada pişir.
-3	Sebzeli omlet	Yumurta, biber, domates, maydanoz. Sebzeleri sotele, yumurtayı ekle.
+3	Sebzeli omlet (Kahvaltı — biberli domatesli)	Yumurta, biber, domates, maydanoz. Sebzeleri sotele, yumurtayı ekle.
 4	Haşlanmış yumurta tabağı	Yumurta, domates, salatalık, peynir. Yumurtayı haşla, sebzelerle servis et.
 5	Patatesli yumurta	Patates, yumurta, zeytinyağı. Patatesi küp doğrayıp pişir, yumurtayı ekle.
 6	Ispanaklı yumurta	Ispanak, yumurta, soğan. Soğanı ve ıspanağı sotele, yumurtayı kır.
@@ -453,7 +587,7 @@ const RAW_BREAKFAST = `
 30	Kaygana	Yumurta, süt, un, maydanoz. Malzemeleri çırpıp ince şekilde tavada pişir.
 31	Kuymak	Mısır unu, tereyağı, kolot peyniri, su. Unu kavur, su ve peynir ekleyerek karıştır.
 32	Erzurum kete	Un, süt, maya, tereyağı. Hamuru hazırla, iç harç koyup fırında pişir.
-33	Erzurum lor dolması	Pazı yaprağı, lor, bulgur, soğan. Harcı yaprağa sarıp pişir.
+33	Erzurum lor dolması (Kahvaltı — pazılı)	Pazı yaprağı, lor, bulgur, soğan. Harcı yaprağa sarıp pişir.
 34	Van usulü otlu peynir tabağı	Otlu peynir, domates, salatalık, ekmek. Birlikte servis et.
 35	Sade bazlama	Un, maya, su, tuz. Hamuru mayalandır, bezeler yapıp tavada pişir.
 36	Domatesli biberli peynir	Domates, biber, beyaz peynir. Sebzeleri sotele, peyniri ekle.
@@ -496,7 +630,7 @@ const RAW_SNACK = `
 20	Cevizli lor	Lor peynirine ceviz ve kekik ekle.
 21	Nohutlu salata	Haşlanmış nohut, maydanoz, limon ve zeytinyağını karıştır.
 22	Humus	Haşlanmış nohut, tahin, limon ve sarımsağı ez.
-23	Mercimek köftesi	Haşlanmış kırmızı mercimek, ince bulgur, soğan ve baharatla yoğur.
+23	Mercimek köftesi (Ara Öğün — mini porsiyon)	Haşlanmış kırmızı mercimek, ince bulgur, soğan ve baharatla yoğur.
 24	Mini peynirli sandviç	Tam buğday ekmeğine peynir ve domates koy.
 25	Haşlanmış mısır	Mısırı haşla, az tuzla servis et.
 26	Leblebi	Kavrulmuş leblebiyi porsiyonlayarak tüket.
@@ -508,7 +642,7 @@ const RAW_SNACK = `
 32	Ev yapımı meyve kompostosu	Meyveleri su ve az şekerle pişir, soğut.
 33	Ayran ve galeta	Ev yapımı ayranı tam tahıllı galetayla tüket.
 34	Peynirli salatalık sandviç	Salatalık dilimleri arasına lor koy.
-35	Yoğurtlu semizotu	Semizotunu yoğurt ve sarımsakla karıştır.
+35	Yoğurtlu semizotu (Ara Öğün — küçük kase)	Semizotunu yoğurt ve sarımsakla karıştır.
 36	Kuru erik ve ceviz	Kuru eriği cevizle birlikte tüket.
 37	Fırınlanmış nohut	Haşlanmış nohudu baharatlayıp fırınla.
 38	Meyveli chia puding	Süt, chia tohumu ve meyveyi karıştırıp beklet.
@@ -546,14 +680,14 @@ const RAW_LUNCH = `
 17	Biber dolması	Dolmalık biber, pirinç, soğan, domates. Harçla doldurup pişir.
 18	Etli bezelye	Bezelye, kuşbaşı et, havuç. Etleri pişir, sebzeleri ekle.
 19	Tavuklu şehriye çorbası	Tavuk, tel şehriye, havuç. Tavuk suyunda şehriyeyi pişir.
-20	Yayla çorbası	Yoğurt, pirinç, yumurta, nane. Pirinci haşla, yoğurtlu terbiyeyle pişir.
+20	Yayla çorbası (Öğle — yumurtalı terbiyeli)	Yoğurt, pirinç, yumurta, nane. Pirinci haşla, yoğurtlu terbiyeyle pişir.
 21	Tas kebabı	Dana eti, patates, havuç, salça. Etleri mühürle, sebzelerle pişir.
 22	Kıymalı ıspanak	Ispanak, kıyma, soğan. Kıymayı kavur, ıspanakları ekleyip pişir.
-23	Etli türlü	Et, patlıcan, kabak, patates. Bütün malzemeleri tencerede pişir.
+23	Etli türlü (Öğle — patatesli)	Et, patlıcan, kabak, patates. Bütün malzemeleri tencerede pişir.
 24	Patates oturtma	Patates, kıyma, domates. Patatesleri dilimle, kıymalı sosla fırınla.
 25	Fırında tavuk but	Tavuk but, patates, kekik. Baharatlayıp fırında pişir.
 26	Balık buğulama	Balık, soğan, domates, limon. Sebzelerle birlikte kapalı tencerede pişir.
-27	Fırında levrek	Levrek, limon, soğan, maydanoz. Sebzelerle fırında pişir.
+27	Fırında levrek (Öğle — maydanozlu)	Levrek, limon, soğan, maydanoz. Sebzelerle fırında pişir.
 28	Ton balıklı salata	Ton balığı, marul, domates, mısır. Malzemeleri karıştır.
 29	Ezogelin çorbası	Kırmızı mercimek, bulgur, pirinç, salça. Malzemeleri haşlayıp pişir.
 30	Nohutlu bulgur pilavı	Nohut, bulgur, soğan. Nohudu haşla, bulgurla pişir.
@@ -562,11 +696,11 @@ const RAW_LUNCH = `
 33	Mantı	Hamur, kıyma, soğan, yoğurt. Mantıları hazırlayıp haşla, sarımsaklı yoğurtla servis et.
 34	Tavuklu keşkek	Buğday, tavuk, tereyağı. Buğdayı ve tavuğu yumuşayana kadar pişirip ez.
 35	Etli lahana sarması	Lahana, kıyma, pirinç. Harcı lahanaya sarıp pişir.
-36	Kıymalı pırasa	Pırasa, kıyma, havuç. Kıymayı kavur, sebzeleri ekle.
-37	Zeytinyağlı enginar	Enginar, bezelye, havuç, patates. Sebzelerle tencerede pişir.
+36	Kıymalı pırasa (Öğle — kavurma usulü)	Pırasa, kıyma, havuç. Kıymayı kavur, sebzeleri ekle.
+37	Zeytinyağlı enginar (Öğle — patatesli)	Enginar, bezelye, havuç, patates. Sebzelerle tencerede pişir.
 38	Kuru patlıcan dolması	Kuru patlıcan, pirinç, kıyma, baharat. Dolmaları hazırlayıp pişir.
 39	Tavuklu nohut yemeği	Tavuk, nohut, soğan. Tavukları pişir, nohutla birleştir.
-40	Sebzeli tavuk haşlama	Tavuk, patates, havuç, soğan. Tüm malzemeleri suda haşla.
+40	Sebzeli tavuk haşlama (Öğle — tam tabak)	Tavuk, patates, havuç, soğan. Tüm malzemeleri suda haşla.
 41	Etli bamya	Bamya, dana eti, domates. Etleri pişir, bamyayı ekleyip limonla pişir.
 42	Kıymalı karnabahar	Karnabahar, kıyma, domates. Kıymalı sosla tencerede pişir.
 43	Yeşil mercimek yemeği	Yeşil mercimek, soğan, salça. Mercimeği haşla, salçalı sosla pişir.
@@ -574,7 +708,7 @@ const RAW_LUNCH = `
 45	Fırında köfte	Kıyma, soğan, maydanoz, patates. Köfte ve patatesleri fırında pişir.
 46	Erzurum cağ kebabı	Kuzu eti, soğan, karabiber, tuz. Eti marine et, şişte pişir.
 47	Erzurum su böreği	Yufka hamuru, peynir, tereyağı. Katları haşla, peynirle dizip fırınla.
-48	Erzurum ayran aşı	Yoğurt, buğday, nohut, nane. Buğday ve nohudu haşla, yoğurtla birleştir.
+48	Erzurum ayran aşı (Öğle — ana porsiyon)	Yoğurt, buğday, nohut, nane. Buğday ve nohudu haşla, yoğurtla birleştir.
 49	Analı kızlı	Bulgur, kıyma, nohut, salça. Büyük ve küçük köfteler hazırla, nohutlu sosta pişir.
 50	Etli bulgur pilavı	Bulgur, kuşbaşı et, soğan. Eti pişir, bulguru ekleyip demle.
 `;
@@ -584,44 +718,44 @@ const RAW_DINNER = `
 2	Tavuklu sebze çorbası	Tavuk, havuç, kabak. Tavukla sebzeleri haşla.
 3	Fırında sebzeli tavuk	Tavuk, patates, kabak, biber. Baharatlayıp fırınla.
 4	Zeytinyağlı kabak	Kabak, soğan, domates. Tencerede zeytinyağıyla pişir.
-5	Sebzeli omlet	Yumurta, biber, mantar. Sebzeleri sotele, yumurtayı ekle.
-6	Mercimek köftesi	Mercimek, bulgur, soğan. Mercimeği haşla, bulgur ve baharatlarla yoğur.
+5	Sebzeli omlet (Akşam — mantarlı biberli)	Yumurta, biber, mantar. Sebzeleri sotele, yumurtayı ekle.
+6	Mercimek köftesi (Akşam — ana porsiyon)	Mercimek, bulgur, soğan. Mercimeği haşla, bulgur ve baharatlarla yoğur.
 7	Fırında karnabahar	Karnabahar, yoğurt, yumurta. Soslayıp fırında pişir.
 8	Zeytinyağlı pırasa	Pırasa, havuç, pirinç. Tencerede pişir.
 9	Fırında somon	Somon, limon, kekik. Baharatlayıp fırınla.
 10	Izgara tavuk	Tavuk göğsü, kekik, karabiber. Marine edip ızgarada pişir.
 11	Sebzeli bulgur	Bulgur, domates, biber, soğan. Sebzelerle pişir.
-12	Yoğurtlu semizotu	Semizotu, yoğurt, sarımsak. Karıştırıp servis et.
+12	Yoğurtlu semizotu (Akşam — ana kase)	Semizotu, yoğurt, sarımsak. Karıştırıp servis et.
 13	Fırında kabak mücver	Kabak, yumurta, dereotu, un. Karıştırıp fırınla.
 14	Zeytinyağlı barbunya	Barbunya, domates, havuç. Sebzelerle pişir.
 15	Izgara köfte	Kıyma, soğan, maydanoz, baharat. Yoğurup şekillendir ve ızgarada pişir.
 16	Tavuklu salata	Tavuk, marul, domates, salatalık. Tavuğu pişirip sebzelerle birleştir.
 17	Domates çorbası	Domates, un, süt. Domatesi pişir, sütlü unlu karışımla kıvam ver.
-18	Yayla çorbası	Yoğurt, pirinç, nane. Pirinci haşla, yoğurtlu terbiye ekle.
+18	Yayla çorbası (Akşam — hafif terbiyeli)	Yoğurt, pirinç, nane. Pirinci haşla, yoğurtlu terbiye ekle.
 19	Fırında patlıcan	Patlıcan, domates, biber. Dilimleyip sebzelerle fırınla.
 20	Mantarlı tavuk	Tavuk, mantar, soğan. Tavuk ve mantarı tavada pişir.
 21	Ispanak yemeği	Ispanak, soğan, pirinç. Soğanı kavur, ıspanak ve pirinci ekle.
 22	Kabak dolması	Kabak, pirinç, soğan, dereotu. İç harcı doldurup pişir.
 23	Sebzeli kinoa	Kinoa, havuç, biber, kabak. Kinoayı haşla, sebzelerle karıştır.
-24	Fırında levrek	Levrek, limon, soğan. Sebzelerle fırında pişir.
+24	Fırında levrek (Akşam — soğanlı)	Levrek, limon, soğan. Sebzelerle fırında pişir.
 25	Etli mantar	Dana eti, mantar, soğan. Eti pişir, mantarları ekle.
 26	Brokoli çorbası	Brokoli, süt, soğan. Haşlayıp blenderdan geçir.
-27	Zeytinyağlı enginar	Enginar, bezelye, havuç. Sebzelerle pişir.
+27	Zeytinyağlı enginar (Akşam — hafif sebzeli)	Enginar, bezelye, havuç. Sebzelerle pişir.
 28	Fırında patatesli köfte	Kıyma, patates, domates. Köfteleri patatesle fırınla.
 29	Yoğurtlu kabak	Kabak, yoğurt, sarımsak. Kabağı pişir, yoğurtla servis et.
-30	Etli türlü	Dana eti, patlıcan, kabak, biber. Tencerede pişir.
-31	Sebzeli tavuk haşlama	Tavuk, havuç, patates, soğan. Suda haşla.
+30	Etli türlü (Akşam — biberli)	Dana eti, patlıcan, kabak, biber. Tencerede pişir.
+31	Sebzeli tavuk haşlama (Akşam — hafif çorba usulü)	Tavuk, havuç, patates, soğan. Suda haşla.
 32	Kıymalı bezelye	Bezelye, kıyma, soğan. Kıymayı kavur, bezelyeyi ekle.
 33	Fırında mantar dolması	Mantar, lor peyniri, maydanoz. Mantarları doldurup fırınla.
 34	Nohut salatası	Haşlanmış nohut, domates, salatalık, limon. Karıştırıp servis et.
 35	Patatesli ıspanak	Ispanak, patates, soğan. Tencerede birlikte pişir.
 36	Sebzeli mercimek yemeği	Yeşil mercimek, havuç, soğan. Haşlayıp sebzelerle pişir.
 37	Fırında hindi	Hindi eti, kekik, sarımsak. Marine edip fırında pişir.
-38	Kıymalı pırasa	Pırasa, kıyma, havuç. Tencerede pişir.
+38	Kıymalı pırasa (Akşam — hafif tencere)	Pırasa, kıyma, havuç. Tencerede pişir.
 39	Domatesli bulgur çorbası	Bulgur, domates, soğan. Salçalı suda bulguru pişir.
 40	Fırında sebzeli balık	Balık, kabak, soğan, limon. Sebzelerle fırınla.
-41	Erzurum ayran aşı	Yoğurt, buğday, nohut, nane. Haşlanmış tahıl ve bakliyatı yoğurtla birleştir.
-42	Erzurum lor dolması	Pazı, lor, bulgur, soğan. Harcı yaprağa sarıp pişir.
+41	Erzurum ayran aşı (Akşam — hafif porsiyon)	Yoğurt, buğday, nohut, nane. Haşlanmış tahıl ve bakliyatı yoğurtla birleştir.
+42	Erzurum lor dolması (Akşam — sıcak servis)	Pazı, lor, bulgur, soğan. Harcı yaprağa sarıp pişir.
 43	Erzurum kesme aşı	Erişte, yeşil mercimek, soğan. Mercimeği haşla, erişteyi ekleyip pişir.
 44	Erzurum çiriş yemeği	Çiriş otu, soğan, bulgur. Soğanı kavur, çiriş ve bulguru ekleyip pişir.
 45	Erzurum evelik dolması	Evelik yaprağı, bulgur, kıyma. İç harcı yaprağa sarıp pişir.

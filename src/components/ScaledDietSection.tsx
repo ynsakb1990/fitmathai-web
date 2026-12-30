@@ -194,7 +194,7 @@ export function ScaledDietSection({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-3">
         {weeklyPlan.map((planItem, idx) => {
           const featuredMeal = planItem.meals.lunch;
-          const featuredRecipe = MEAL_RECIPES[featuredMeal.id];
+          const featuredRecipe = featuredMeal ? MEAL_RECIPES[featuredMeal.id] : undefined;
           const isSelected = idx === selectedDayIndex;
 
           return (
@@ -208,14 +208,20 @@ export function ScaledDietSection({
                   : 'border-white/10 hover:border-white/25'
               }`}
             >
-              <MealImage
-                key={`${signature}-${featuredMeal.id}-${MEAL_IMAGES[featuredMeal.id] ?? ''}`}
-                mealId={featuredMeal.id}
-                title={featuredMeal.title}
-                calories={featuredMeal.calories}
-                imageSrc={MEAL_IMAGES[featuredMeal.id] ?? featuredRecipe?.image}
-                profileSignature={signature}
-              />
+              {featuredMeal ? (
+                <MealImage
+                  key={`${signature}-${featuredMeal.id}-${MEAL_IMAGES[featuredMeal.id] ?? ''}`}
+                  mealId={featuredMeal.id}
+                  title={featuredMeal.title}
+                  calories={featuredMeal.calories}
+                  imageSrc={MEAL_IMAGES[featuredMeal.id] ?? featuredRecipe?.image}
+                  profileSignature={signature}
+                />
+              ) : (
+                <div className="h-28 flex items-center justify-center bg-rose-950/40 text-xs text-rose-200 px-2 text-center">
+                  Uygun tarif bulunamadı
+                </div>
+              )}
 
               <div className="p-3 space-y-1">
                 <div className="flex items-center justify-between text-xs text-slate-400">
@@ -225,10 +231,12 @@ export function ScaledDietSection({
                   <span>{planItem.targetCalories} kcal</span>
                 </div>
                 <p className="text-sm font-semibold text-white truncate">
-                  {featuredMeal.title}
+                  {featuredMeal ? featuredMeal.title : 'Uygun öğün bulunamadı'}
                 </p>
                 <p className="text-[11px] text-teal-300 truncate">
-                  Spor: {planItem.workout.name} ({planItem.workout.durationMin} dk)
+                  {planItem.workout
+                    ? `Spor: ${planItem.workout.name} (${planItem.workout.durationMin} dk)`
+                    : 'Dinlenme / uygun egzersiz yok'}
                 </p>
               </div>
             </button>
@@ -241,6 +249,17 @@ export function ScaledDietSection({
         className="grid grid-cols-1 md:grid-cols-2 gap-4"
       >
         {mealEntries.map(({ key, label, baseGrams, meal }) => {
+          if (!meal) {
+            return (
+              <div
+                key={key}
+                className="rounded-xl border border-rose-500/40 bg-rose-950/30 p-4 text-xs text-rose-200"
+              >
+                <strong className="block mb-1">{label} — Uygun Tarif Bulunamadı</strong>
+                Seçili alerji ve kısıtlarla uyumlu güvenli tarif bulunamadığı için alerjenli tarif önerilmedi.
+              </div>
+            );
+          }
           const scaledGrams = Math.round(baseGrams * scaleFactor);
           const scaledCalories = Math.round(meal.calories * scaleFactor);
           const recipeDetail = getScaledRecipe(meal.id, scaleFactor);

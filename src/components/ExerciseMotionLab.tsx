@@ -37,7 +37,11 @@ const LABELS: Record<ExerciseMotionType, string> = {
   calf: 'Alt Gövde / Baldır',
 };
 
-const MOTION_FILES: Record<ExerciseMotionType, string[]> = {
+/**
+ * Yalnızca public/exercises/ içinde fiziksel olarak var olan animasyon dosyaları.
+ * Mevcut olmayan female-*.gif yollarına 404 isteği gönderilmez.
+ */
+export const EXISTING_MOTION_FILES: Record<ExerciseMotionType, string[]> = {
   cardio: ['/exercises/male-cardio.gif', '/exercises/male-walk.gif'],
   circuit: ['/exercises/male-circuit.gif'],
   dips: ['/exercises/male-dips.gif'],
@@ -59,16 +63,10 @@ export function ExerciseMotionLab({
   onExpand,
 }: Props) {
   const candidates = useMemo(() => {
-    const list: string[] = [];
-
-    if (gender === 'female') {
-      list.push(`/exercises/female-${motionType}.gif`);
-    }
-
-    list.push(...(MOTION_FILES[motionType] ?? []));
-    list.push(`/exercises/male-${motionType}.gif`);
-    list.push(gender === 'female' ? '/avatars/female.png' : '/avatars/male.png');
-
+    const list: string[] = [
+      ...(EXISTING_MOTION_FILES[motionType] ?? []),
+      gender === 'female' ? '/avatars/female.png' : '/avatars/male.png',
+    ];
     return Array.from(new Set(list));
   }, [gender, motionType]);
 
@@ -80,6 +78,7 @@ export function ExerciseMotionLab({
 
   const currentSrc = candidates[candidateIndex] ?? '/avatars/male.png';
   const isFallbackAvatar = currentSrc.startsWith('/avatars/');
+  const isSharedDemoModel = gender === 'female' && !isFallbackAvatar;
 
   const handleError = () => {
     setCandidateIndex((prev) => (prev + 1 < candidates.length ? prev + 1 : prev));
@@ -95,12 +94,22 @@ export function ExerciseMotionLab({
       <img
         key={currentSrc}
         src={currentSrc}
-        alt={`${gender === 'female' ? 'Kadın' : 'Erkek'} ${LABELS[motionType]} animasyonu`}
+        alt={
+          isSharedDemoModel
+            ? `${LABELS[motionType]} örnek hareket animasyonu (ortak 3D model)`
+            : `${LABELS[motionType]} hareket animasyonu`
+        }
         onError={handleError}
         className={`w-full h-full object-contain transition-transform duration-200 group-hover:scale-[1.02] ${
           isFallbackAvatar ? 'max-h-56 p-3' : ''
         }`}
       />
+
+      {isSharedDemoModel && (
+        <span className="absolute bottom-2 left-2 rounded-full bg-slate-950/80 border border-white/15 px-2.5 py-0.5 text-[10px] font-medium text-slate-200">
+          Ortak 3D hareket gösterimi
+        </span>
+      )}
 
       {paused && (
         <div className="absolute inset-0 bg-black/50 flex items-center justify-center">

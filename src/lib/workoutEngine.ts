@@ -396,8 +396,8 @@ export function buildWorkoutPlan(
         makeEx("Eğimli / Duvar Şınavı", 10, "3 × 10 tekrar", 3.8, "Kontrollü iniş ve çıkış."),
         makeEx("Dambıl / Su Şişesi Kürek", 10, "3 × 12 tekrar", 3.8, "Sırt kaslarını sıkarak çekiş."),
       ]),
-      makeDay("Çarşamba", "Aktif Dinlenme", true, [
-        makeEx("Hafif Yürüyüş ve Esneme", 20, "Rahat tempo", 2.8, "Kas toparlanmasını destekler."),
+      makeDay("Çarşamba", "Esneme / Aktif Toparlanma", false, [
+        makeEx("Hafif Yürüyüş ve Esneme", 20, "Rahat tempo", 2.8, "Esneme ve düşük tempolu toparlanma günü (tam dinlenme günü değildir)."),
       ]),
       makeDay("Perşembe", "Kardiyo İnterval", false, [
         makeEx(
@@ -432,8 +432,8 @@ export function buildWorkoutPlan(
         makeEx("Lunge", 12, "3 × 10 (her bacak)", 5.0, "Denge ve bacak hacmi için."),
         makeEx("Baldır Kaldırma (Calf Raise)", 10, "3 × 15 tekrar", 3.0, "Üst noktada 1 sn bekleme."),
       ]),
-      makeDay("Çarşamba", "Aktif Dinlenme", true, [
-        makeEx("Hafif Yürüyüş ve Mobilite", 25, "Rahat tempo", 2.8, "Kas onarımına zaman tanıyın."),
+      makeDay("Çarşamba", "Esneme / Mobilite", false, [
+        makeEx("Hafif Yürüyüş ve Mobilite", 25, "Rahat tempo", 2.8, "Kas onarımını destekleyen mobilite günü (tam dinlenme günü değildir)."),
       ]),
       makeDay("Perşembe", "Üst Vücut Çekiş + Core", false, [
         makeEx("Dambıl / Direnç Bandı Row", 15, "4 × 12 tekrar", 4.5, "Kürek kemiklerini yaklaştırın."),
@@ -461,8 +461,8 @@ export function buildWorkoutPlan(
       makeDay("Salı", "Kardiyo", false, [
         makeEx("Tempolu Yürüyüş veya Bisiklet", 30, "Orta tempo", 4.3, "Kalp-damar dayanıklılığı."),
       ]),
-      makeDay("Çarşamba", "Dinlenme / Esneme", true, [
-        makeEx("Hafif Esneme Rutini", 15, "Tüm vücut", 2.3, "Duruş ve esneklik için."),
+      makeDay("Çarşamba", "Esneme / Mobilite", false, [
+        makeEx("Hafif Esneme Rutini", 15, "Tüm vücut", 2.3, "Duruş ve esneklik için hafif esneme günü (tam dinlenme günü değildir)."),
       ]),
       makeDay("Perşembe", "Üst Vücut & Denge", false, [
         makeEx("Direnç Bandı Kürek", 12, "3 × 12 tekrar", 3.8, "Sırt postürünü destekler."),

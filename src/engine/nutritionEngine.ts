@@ -208,6 +208,7 @@ export interface EngineRecipeInput {
   fatG: number;
   caloriesKcal?: number;
   allergens?: string[];
+  allergensUnknown?: boolean;
   chronicRestrictions?: string[];
   ingredients?: { name: string; baseGrams: number }[];
 }
@@ -296,6 +297,28 @@ export function calculateDeviation(target: number, actual: number) {
   };
 }
 
+const UNCERTAIN_ALLERGEN_TOKENS = new Set([
+  "",
+  "bilinmiyor",
+  "belirsiz",
+  "unknown",
+  "uncertain",
+  "?",
+]);
+
+export function hasInvalidOrUncertainAllergens(recipe: {
+  allergens?: unknown;
+  allergensUnknown?: boolean;
+}): boolean {
+  if (recipe.allergensUnknown === true) return true;
+  if (!Array.isArray(recipe.allergens)) return true;
+  return recipe.allergens.some(
+    (entry) =>
+      typeof entry !== "string" ||
+      UNCERTAIN_ALLERGEN_TOKENS.has(entry.trim().toLocaleLowerCase("tr-TR"))
+  );
+}
+
 export function filterRecipesForEngine<T extends EngineRecipeInput>(
   recipes: T[],
   allergies: string[] = [],
@@ -311,12 +334,16 @@ export function filterRecipesForEngine<T extends EngineRecipeInput>(
   const unknownRecipes: T[] = [];
 
   for (const r of recipes) {
-    // Eksik/tanımsız alerjen bilgisi olan tarif ASLA güvenli (eligible) kabul edilmez
-    if (!Array.isArray(r.allergens)) {
+    // Eksik veya belirsiz alerjen bilgisi olan tarif ASLA güvenli (eligible) kabul edilmez
+    if (hasInvalidOrUncertainAllergens(r)) {
       unknownRecipes.push(r);
       continue;
     }
-    const allergenHit = allergies.some((a) => r.allergens!.includes(a));
+    const allergens = r.allergens!;
+    const allergenHit =
+      allergies.some((a) => allergens.includes(a)) ||
+      (allergies.includes("Kabuklu Deniz Ürünleri") && allergens.includes("Balık")) ||
+      (allergies.includes("Balık") && allergens.includes("Kabuklu Deniz Ürünleri"));
     const diseaseHit =
       Array.isArray(r.chronicRestrictions) &&
       diseases.some((d) => r.chronicRestrictions!.includes(d));
@@ -420,10 +447,28 @@ export type Nutrition = {
   fat: number;
 };
 
+export type MacroTargets = {
+  protein: number;
+  carbs: number;
+  fat: number;
+};
+
+export interface NutritionValidationOptions {
+  calorieTolerancePct?: number; // varsayılan %10
+  macroTolerancePct?: number; // varsayılan %15
+  atwaterToleranceKcal?: number; // varsayılan 10 kcal
+}
+
 export function validateNutrition(
   meals: Nutrition[],
-  targetCalories: number
+  targetCalories: number,
+  targetMacros?: MacroTargets,
+  options: NutritionValidationOptions = {}
 ) {
+  const calorieTolerancePct = options.calorieTolerancePct ?? 10;
+  const macroTolerancePct = options.macroTolerancePct ?? 15;
+  const atwaterToleranceKcal = options.atwaterToleranceKcal ?? 10;
+
   const totals = meals.reduce(
     (sum, meal) => ({
       calories: sum.calories + meal.calories,
@@ -444,15 +489,80 @@ export function validateNutrition(
     totals.carbs * 4 +
     totals.fat * 9;
 
+  const mealCalories = Number(totals.calories.toFixed(1));
+  const roundedMacroCalories = Number(macroCalories.toFixed(1));
+  const mealDifference = Number((totals.calories - targetCalories).toFixed(1));
+  const macroDifference = Number((macroCalories - totals.calories).toFixed(1));
+  const calorieDeviationPct =
+    targetCalories > 0
+      ? Number((((totals.calories - targetCalories) / targetCalories) * 100).toFixed(1))
+      : null;
+
+  const validMealCount = meals.length === 5;
+  const validAtwater = Math.abs(macroCalories - totals.calories) <= atwaterToleranceKcal;
+  const validCalorieTarget =
+    calorieDeviationPct !== null && Math.abs(calorieDeviationPct) <= calorieTolerancePct;
+
+  const failureReasons: string[] = [];
+  if (!validMealCount) {
+    failureReasons.push(`${meals.length}/5 güvenli öğün`);
+  }
+  if (!validAtwater) {
+    failureReasons.push(`Atwater farkı ${macroDifference > 0 ? "+" : ""}${macroDifference} kcal (> ±${atwaterToleranceKcal} kcal)`);
+  }
+  if (!validCalorieTarget) {
+    failureReasons.push(
+      calorieDeviationPct === null
+        ? "Geçersiz kalori hedefi"
+        : `Kalori sapması ${calorieDeviationPct > 0 ? "+" : ""}${calorieDeviationPct}% (> ±%${calorieTolerancePct})`
+    );
+  }
+
+  let macroChecks: {
+    protein: { target: number; actual: number; deviationPct: number; valid: boolean };
+    carbs: { target: number; actual: number; deviationPct: number; valid: boolean };
+    fat: { target: number; actual: number; deviationPct: number; valid: boolean };
+  } | null = null;
+  let validMacros = true;
+
+  if (targetMacros) {
+    const calcMacroCheck = (actual: number, target: number, label: string) => {
+      const devPct =
+        target > 0 ? Number((((actual - target) / target) * 100).toFixed(1)) : 0;
+      const valid = target > 0 && Math.abs(devPct) <= macroTolerancePct;
+      if (!valid) {
+        failureReasons.push(
+          `${label} sapması ${devPct > 0 ? "+" : ""}${devPct}% (> ±%${macroTolerancePct})`
+        );
+      }
+      return {
+        target,
+        actual: Number(actual.toFixed(1)),
+        deviationPct: devPct,
+        valid,
+      };
+    };
+
+    const protein = calcMacroCheck(totals.protein, targetMacros.protein, "Protein");
+    const carbs = calcMacroCheck(totals.carbs, targetMacros.carbs, "Karbonhidrat");
+    const fat = calcMacroCheck(totals.fat, targetMacros.fat, "Yağ");
+    macroChecks = { protein, carbs, fat };
+    validMacros = protein.valid && carbs.valid && fat.valid;
+  }
+
   return {
-    mealCalories: Number(totals.calories.toFixed(1)),
-    macroCalories: Number(macroCalories.toFixed(1)),
+    mealCalories,
+    macroCalories: roundedMacroCalories,
     targetCalories,
-    mealDifference: Number((totals.calories - targetCalories).toFixed(1)),
-    macroDifference: Number((macroCalories - totals.calories).toFixed(1)),
-    validMealCount: meals.length === 5,
-    valid:
-      meals.length === 5 &&
-      Math.abs(macroCalories - totals.calories) <= 10,
+    mealDifference,
+    macroDifference,
+    calorieDeviationPct,
+    validMealCount,
+    validAtwater,
+    validCalorieTarget,
+    validMacros,
+    macroChecks,
+    failureReasons,
+    valid: validMealCount && validAtwater && validCalorieTarget && validMacros,
   };
 }
