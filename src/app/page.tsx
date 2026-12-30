@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import recipesData from "@/data/recipes.json";
 import { AdherenceTrackerTable } from "@/components/AdherenceTrackerTable";
 import { IntegratedDailyProgramSection } from "@/components/IntegratedDailyProgramSection";
+import { WellnessDashboard } from "@/components/WellnessDashboard";
 import {
   ClinicalSwapAccordion,
   type RecipeDetail,
@@ -56,8 +57,10 @@ import {
   Clock,
   Dumbbell,
   FlaskConical,
+  Moon,
   ShieldCheck,
   Sparkles,
+  Sun,
   X,
 } from "lucide-react";
 
@@ -79,6 +82,8 @@ const RECIPES_BY_ID: Record<string, Recipe> = Object.fromEntries(
 const FALLBACK_RECIPE_IMAGE = "/images/recipes/fallback.jpg";
 const FALLBACK_EXERCISE_IMAGE = "/images/exercises/fallback.svg";
 const TRACKER_STORAGE_KEY = "fitmathai_tracker_v1";
+const PROFILE_STORAGE_KEY = "fitmathai_profile_v1";
+const THEME_STORAGE_KEY = "fitmathai_theme_v1";
 
 interface TrackerStoragePayload {
   profileKey: string;
@@ -255,7 +260,65 @@ function GenderAvatar({ gender }: { gender: Gender }) {
 
 export default function HomePage() {
   const [profile, setProfile] = useState<UserProfile>(INITIAL_PROFILE);
+  const [profileHydrated, setProfileHydrated] = useState(false);
+  const [darkMode, setDarkMode] = useState(false);
   const [planVariant, setPlanVariant] = useState(0);
+
+  // Profili ve tema tercihini localStorage'dan yükle
+  useEffect(() => {
+    try {
+      const savedProfile = window.localStorage.getItem(PROFILE_STORAGE_KEY);
+      if (savedProfile) {
+        const parsed = JSON.parse(savedProfile) as Partial<UserProfile>;
+        if (parsed && typeof parsed === "object" && parsed.heightCm && parsed.weightKg) {
+          setProfile({
+            ...INITIAL_PROFILE,
+            ...parsed,
+            allergies: Array.isArray(parsed.allergies) ? parsed.allergies : [],
+            diseases: Array.isArray(parsed.diseases) ? parsed.diseases : [],
+            specialFlags: Array.isArray(parsed.specialFlags)
+              ? parsed.specialFlags
+              : [],
+            equipment: Array.isArray(parsed.equipment)
+              ? parsed.equipment
+              : undefined,
+          });
+        }
+      }
+      const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
+      if (savedTheme === "dark") {
+        setDarkMode(true);
+        document.documentElement.classList.add("dark");
+      }
+    } catch {
+      // bozuk storage verisini yok say
+    } finally {
+      setProfileHydrated(true);
+    }
+  }, []);
+
+  // Profil değiştikçe localStorage'a kalıcı kaydet
+  useEffect(() => {
+    if (!profileHydrated) return;
+    try {
+      window.localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
+    } catch {
+      // storage doluysa atla
+    }
+  }, [profile, profileHydrated]);
+
+  const toggleDarkMode = () => {
+    setDarkMode((prev) => {
+      const next = !prev;
+      document.documentElement.classList.toggle("dark", next);
+      try {
+        window.localStorage.setItem(THEME_STORAGE_KEY, next ? "dark" : "light");
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
   const [adaptedOverride, setAdaptedOverride] = useState<{
     targetCalories: number;
     swapFocus: string;
@@ -294,6 +357,9 @@ export default function HomePage() {
             : profile.goal === "kas_kazanma"
               ? "Kas Kazanma"
               : "Form Koruma",
+        specialConditions: profile.specialFlags ?? [],
+        medications: profile.medications ?? "",
+        hasChronicDisease: profile.diseases.length > 0,
       }),
     [
       profile.age,
@@ -301,6 +367,9 @@ export default function HomePage() {
       profile.heightCm,
       profile.gender,
       profile.goal,
+      profile.specialFlags,
+      profile.medications,
+      profile.diseases,
       baseMathPlan.activityMultiplier,
     ]
   );
@@ -662,12 +731,14 @@ export default function HomePage() {
         sex: profile.gender === "kadin" ? "female" : "male",
         activityMultiplier: mathPlan.activityMultiplier,
         goal: weightGoalType,
+        customTargetWeightKg: profile.targetWeightKg,
       }),
     [
       profile.heightCm,
       profile.weightKg,
       profile.age,
       profile.gender,
+      profile.targetWeightKg,
       mathPlan.activityMultiplier,
       weightGoalType,
     ]
@@ -830,12 +901,32 @@ export default function HomePage() {
               ile kişiselleştirilmiş günlük plan oluşturun.
             </p>
           </div>
-          <div className="hidden md:flex items-center gap-2 rounded-2xl bg-white/10 border border-white/20 px-4 py-3 text-sm">
-            <Sparkles className="h-5 w-5 text-emerald-300 shrink-0" />
-            <div>
-              <div className="font-bold">{RECIPES.length} Örnek Tarif</div>
-              <div className="text-xs text-emerald-200">
-                Alerji & hastalık etiketli veri seti
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleDarkMode}
+              aria-label={darkMode ? "Açık temaya geç" : "Karanlık temaya geç"}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 px-3 py-2 text-xs font-semibold text-white transition"
+            >
+              {darkMode ? (
+                <>
+                  <Sun className="h-4 w-4" />
+                  <span className="hidden sm:inline">Açık Tema</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="h-4 w-4" />
+                  <span className="hidden sm:inline">Karanlık Tema</span>
+                </>
+              )}
+            </button>
+            <div className="hidden md:flex items-center gap-2 rounded-2xl bg-white/10 border border-white/20 px-4 py-3 text-sm">
+              <Sparkles className="h-5 w-5 text-emerald-300 shrink-0" />
+              <div>
+                <div className="font-bold">200 Tarif Havuzu</div>
+                <div className="text-xs text-emerald-200">
+                  Alerji & hastalık etiketli veri seti
+                </div>
               </div>
             </div>
           </div>
@@ -856,22 +947,28 @@ export default function HomePage() {
           onSubmit={handleCalculate}
         />
 
-        {/* 18 yaş altı uzman desteği uyarısı (calculateNutrition -> expert_required) */}
+        {/* 18 yaş altı / özel durum / ilaç uzman desteği uyarısı (calculateNutrition -> expert_required) */}
         {nutritionCheck.status === "expert_required" && (
           <div
             role="alert"
             className="rounded-2xl border-2 border-amber-400 bg-amber-50 px-5 py-4 text-sm text-amber-950 shadow-sm"
           >
             <div className="font-bold">
-              Uzman Desteği Gerekli (18 Yaş Altı Güvenlik Kuralı)
+              Uzman Değerlendirmesi Gerekli (Güvenlik Kuralı)
             </div>
             <p className="mt-1 text-amber-900">
-              {nutritionCheck.message} Büyüme-gelişme döneminde kişisel kalori
-              açığı yerine uzman hekim ve diyetisyen gözetiminde dengeli
-              beslenme önerilir.
+              {nutritionCheck.message} Otomatik kalori açığı veya tıbbi diyet
+              reçetesi üretilmemiştir; lütfen uzman hekim ve diyetisyene danışın.
             </p>
           </div>
         )}
+
+        {/* Canlı Günlük Dashboard, Su Takibi & Haftalık Kilo/Bel Grafiği */}
+        <WellnessDashboard
+          profileKey={profileKey}
+          mathPlan={mathPlan}
+          activeTrackerRow={trackerRows[trackerRows.length - 1]}
+        />
 
         {/* Sağlıklı Hedef Kilo ve Program Süresi (7700 kcal/kg modeli) */}
         <WeightGoalSummaryCard

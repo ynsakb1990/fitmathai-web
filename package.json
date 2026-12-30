@@ -8,7 +8,8 @@
     "prebuild": "node scripts/syncRecipeImages.mjs",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test": "node scripts/runTests.mjs"
   },
   "dependencies": {
     "eslint-config-next": "^16.5.3",

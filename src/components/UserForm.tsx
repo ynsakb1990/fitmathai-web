@@ -4,9 +4,15 @@ import {
   ACTIVITY_OPTIONS,
   ALLERGY_OPTIONS,
   Allergy,
+  DIET_PREFERENCE_OPTIONS,
   DISEASE_OPTIONS,
   Disease,
+  EQUIPMENT_OPTIONS,
+  EquipmentItem,
+  EXPERIENCE_OPTIONS,
   GOAL_OPTIONS,
+  SPECIAL_CONDITION_OPTIONS,
+  SpecialConditionFlag,
   UserProfile,
 } from "@/types";
 import { Calculator, ShieldAlert, HeartPulse, Target } from "lucide-react";
@@ -44,6 +50,32 @@ export function UserForm({
       ? profile.diseases.filter((d) => d !== disease)
       : [...profile.diseases, disease];
     onChange({ ...profile, diseases });
+  };
+
+  const toggleEquipment = (item: EquipmentItem) => {
+    const current = profile.equipment ?? [
+      "vucut_agirligi",
+      "dambil",
+      "direnc_bandi",
+      "bench",
+    ];
+    const exists = current.includes(item);
+    const next = exists
+      ? current.filter((x) => x !== item)
+      : [...current, item];
+    onChange({
+      ...profile,
+      equipment: next.length > 0 ? next : ["vucut_agirligi"],
+    });
+  };
+
+  const toggleSpecialFlag = (flag: SpecialConditionFlag) => {
+    const current = profile.specialFlags ?? [];
+    const exists = current.includes(flag);
+    const next = exists
+      ? current.filter((x) => x !== flag)
+      : [...current, flag];
+    onChange({ ...profile, specialFlags: next });
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -316,6 +348,155 @@ export function UserForm({
             );
           })}
         </div>
+      </div>
+
+      {/* Genişletilmiş Profil: Hedef Kilo, Beslenme Tercihi, Spor Deneyimi */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-slate-100 pt-4">
+        <label className="block">
+          <span className="text-sm font-medium text-slate-700">
+            Hedef Kilo (kg)
+          </span>
+          <input
+            type="number"
+            min={30}
+            max={250}
+            step="0.5"
+            placeholder={String(profile.weightKg)}
+            value={profile.targetWeightKg ?? ""}
+            onChange={(e) =>
+              onChange({
+                ...profile,
+                targetWeightKg: e.target.value
+                  ? Number(e.target.value)
+                  : undefined,
+              })
+            }
+            className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none"
+          />
+        </label>
+
+        <label className="block">
+          <span className="text-sm font-medium text-slate-700">
+            Beslenme Tercihi
+          </span>
+          <select
+            value={profile.dietPreference ?? "standart"}
+            onChange={(e) =>
+              onChange({
+                ...profile,
+                dietPreference: e.target.value as UserProfile["dietPreference"],
+              })
+            }
+            className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none"
+          >
+            {DIET_PREFERENCE_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="block">
+          <span className="text-sm font-medium text-slate-700">
+            Spor Deneyimi
+          </span>
+          <select
+            value={profile.experienceLevel ?? "orta"}
+            onChange={(e) =>
+              onChange({
+                ...profile,
+                experienceLevel: e.target.value as UserProfile["experienceLevel"],
+              })
+            }
+            className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none"
+          >
+            {EXPERIENCE_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      {/* Ekipman Filtresi */}
+      <div>
+        <span className="text-sm font-medium text-slate-700 mb-2 block">
+          Mevcut Spor Ekipmanları
+        </span>
+        <div className="flex flex-wrap gap-2">
+          {EQUIPMENT_OPTIONS.map((eq) => {
+            const current = profile.equipment ?? [
+              "vucut_agirligi",
+              "dambil",
+              "direnc_bandi",
+              "bench",
+            ];
+            const active = current.includes(eq.value);
+            return (
+              <button
+                key={eq.value}
+                type="button"
+                onClick={() => toggleEquipment(eq.value)}
+                className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                  active
+                    ? "bg-emerald-50 border-emerald-500 text-emerald-800"
+                    : "bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300"
+                }`}
+              >
+                {eq.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Özel Güvenlik Durumları & Kullanılan İlaçlar */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 rounded-xl border border-amber-200 bg-amber-50/50 p-3.5">
+        <div>
+          <span className="text-xs font-bold text-amber-950 mb-2 block">
+            Özel Durumlar (Otomatik Reçete Durdurucu)
+          </span>
+          <div className="flex flex-wrap gap-2">
+            {SPECIAL_CONDITION_OPTIONS.map((flag) => {
+              const checked = (profile.specialFlags ?? []).includes(flag.value);
+              return (
+                <label
+                  key={flag.value}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs cursor-pointer transition ${
+                    checked
+                      ? "bg-amber-200/70 border-amber-500 text-amber-950 font-semibold"
+                      : "bg-white border-amber-200 text-amber-900"
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggleSpecialFlag(flag.value)}
+                    className="h-3.5 w-3.5 accent-amber-700"
+                  />
+                  <span>{flag.label}</span>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+
+        <label className="block">
+          <span className="text-xs font-bold text-amber-950">
+            Düzenli Kullanılan İlaçlar (varsa)
+          </span>
+          <input
+            type="text"
+            placeholder="Örn. tansiyon/tiroid ilacı (girilirse uzman uyarısı açılır)"
+            value={profile.medications ?? ""}
+            onChange={(e) =>
+              onChange({ ...profile, medications: e.target.value })
+            }
+            className="mt-1.5 w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none"
+          />
+        </label>
       </div>
 
       <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">

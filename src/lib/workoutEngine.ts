@@ -298,6 +298,44 @@ export function buildWorkoutPlan(
     );
   }
 
+  const level = profile.experienceLevel ?? "orta";
+  const equipment =
+    profile.equipment && profile.equipment.length > 0
+      ? profile.equipment
+      : ["vucut_agirligi", "dambil", "direnc_bandi", "bench"];
+  const hasDumbbell = equipment.includes("dambil");
+  const hasBand = equipment.includes("direnc_bandi");
+  const hasBench = equipment.includes("bench");
+
+  if (level === "baslangic") {
+    safetyAdaptations.push(
+      "Başlangıç seviyesi: Set sayıları ve süreler kademeli uyum için hafifletildi; form kalitesine öncelik verin."
+    );
+  } else if (level === "ileri") {
+    safetyAdaptations.push(
+      "İleri seviye: Hareket yoğunluğu ve set hacmi artırıldı; aşırı yüklenmeden kaçının."
+    );
+  }
+
+  const adaptExerciseForEquipmentAndLevel = (name: string): string => {
+    const lower = name.toLowerCase();
+    if (!hasDumbbell && (lower.includes("dambıl") || lower.includes("goblet") || lower.includes("biceps curl") || lower.includes("omuz pres") || lower.includes("deadlift"))) {
+      if (hasBand) return `${name.replace(/dambıl/i, "Direnç Bandı")} (Bant Uyarlaması)`;
+      if (lower.includes("goblet")) return "Vücut Ağırlığı Squat";
+      if (lower.includes("deadlift")) return "Glute Bridge / Kalça Menteşesi (Ekipmansız)";
+      if (lower.includes("omuz pres")) return "Pike / Duvar Şınavı (Ekipmansız)";
+      if (lower.includes("biceps curl")) return "İzometrik Havlu / Su Şişesi Curl";
+      return "Vücut Ağırlığı Kürek / Superman Çekiş";
+    }
+    if (!hasBand && lower.includes("direnç bandı")) {
+      return hasDumbbell ? name.replace(/direnç bandı/i, "Dambıl") : "Superman Sırt Çekiş (Ekipmansız)";
+    }
+    if (!hasBench && lower.includes("dips")) {
+      return "Elmas / Dar Şınav (Bench Yok Alternatifi)";
+    }
+    return name;
+  };
+
   const makeEx = (
     name: string,
     durationMinutes: number,
@@ -305,14 +343,22 @@ export function buildWorkoutPlan(
     met: number,
     note: string
   ): WorkoutExercise => {
-    const visuals = getExerciseVisuals(name);
+    const adaptedName = adaptExerciseForEquipmentAndLevel(name);
+    const levelFactor = level === "baslangic" ? 0.85 : level === "ileri" ? 1.15 : 1.0;
+    const adaptedMinutes = Math.max(5, Math.round(durationMinutes * levelFactor));
+    const visuals = getExerciseVisuals(adaptedName);
     return {
-      name,
-      motionType: detectMotionType(name),
-      durationMinutes,
-      setsReps,
+      name: adaptedName,
+      motionType: detectMotionType(adaptedName),
+      durationMinutes: adaptedMinutes,
+      setsReps:
+        level === "baslangic"
+          ? setsReps.replace(/^4 ×/, "3 ×").replace(/^3 ×/, "2 ×")
+          : level === "ileri"
+            ? setsReps.replace(/^3 ×/, "4 ×")
+            : setsReps,
       met,
-      estimatedCalories: calcExerciseCalories(met, profile.weightKg, durationMinutes),
+      estimatedCalories: calcExerciseCalories(met, profile.weightKg, adaptedMinutes),
       note,
       formTip: visuals.formTip,
       steps: visuals.steps,

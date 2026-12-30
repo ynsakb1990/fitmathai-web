@@ -2,7 +2,33 @@ export type Gender = "erkek" | "kadin";
 
 export type Goal = "kilo_verme" | "form_koruma" | "kas_kazanma";
 
-export type ActivityLevel = "sedanter" | "hafif" | "orta" | "yuksek";
+export type ActivityLevel =
+  | "sedentary"
+  | "sedanter"
+  | "hafif"
+  | "orta"
+  | "yuksek"
+  | "cok_yuksek";
+
+export type DietPreference =
+  | "standart"
+  | "vejetaryen"
+  | "vegan"
+  | "pesketaryen"
+  | "akdeniz";
+
+export type ExperienceLevel = "baslangic" | "orta" | "ileri";
+
+export type EquipmentItem =
+  | "vucut_agirligi"
+  | "dambil"
+  | "direnc_bandi"
+  | "bench";
+
+export type SpecialConditionFlag =
+  | "hamilelik"
+  | "emzirme"
+  | "yeme_bozuklugu_riski";
 
 export type Allergy =
   | "gluten"
@@ -36,6 +62,12 @@ export interface UserProfile {
   goal: Goal;
   allergies: Allergy[];
   diseases: Disease[];
+  targetWeightKg?: number;
+  dietPreference?: DietPreference;
+  medications?: string;
+  experienceLevel?: ExperienceLevel;
+  equipment?: EquipmentItem[];
+  specialFlags?: SpecialConditionFlag[];
 }
 
 export interface MacroValues {
@@ -77,6 +109,8 @@ export interface MathPlan {
     fatPct: number;
   };
   targetMacros: MacroValues;
+  macroEnergyCheckKcal: number;
+  macroRoundingDiffKcal: number;
   waterLiters: number;
   sodiumLimitMg: number;
   mealTargets: MealTarget[];
@@ -259,9 +293,40 @@ export const ACTIVITY_OPTIONS: {
   multiplier: number;
 }[] = [
   { value: "sedanter", label: "Hareketsiz (Masa başı)", multiplier: 1.2 },
-  { value: "hafif", label: "Hafif Aktif (Haftada 1-2 gün spor)", multiplier: 1.375 },
-  { value: "orta", label: "Orta Aktif (Haftada 3-4 gün spor)", multiplier: 1.55 },
-  { value: "yuksek", label: "Çok Aktif (Haftada 5+ gün spor)", multiplier: 1.725 },
+  { value: "hafif", label: "Az Aktif (Haftada 1-2 gün spor)", multiplier: 1.375 },
+  { value: "orta", label: "Orta Aktif (Haftada 3-5 gün spor)", multiplier: 1.55 },
+  { value: "yuksek", label: "Çok Aktif (Haftada 6-7 gün spor)", multiplier: 1.725 },
+  { value: "cok_yuksek", label: "Aşırı Aktif (Sporcu / ağır fiziksel iş)", multiplier: 1.9 },
+];
+
+export const DIET_PREFERENCE_OPTIONS: { value: DietPreference; label: string }[] = [
+  { value: "standart", label: "Standart Dengeli" },
+  { value: "akdeniz", label: "Akdeniz Tipi" },
+  { value: "vejetaryen", label: "Vejetaryen" },
+  { value: "vegan", label: "Vegan" },
+  { value: "pesketaryen", label: "Pesketaryen" },
+];
+
+export const EXPERIENCE_OPTIONS: { value: ExperienceLevel; label: string }[] = [
+  { value: "baslangic", label: "Başlangıç" },
+  { value: "orta", label: "Orta" },
+  { value: "ileri", label: "İleri" },
+];
+
+export const EQUIPMENT_OPTIONS: { value: EquipmentItem; label: string }[] = [
+  { value: "vucut_agirligi", label: "Vücut Ağırlığı (Ekipmansız)" },
+  { value: "dambil", label: "Dambıl" },
+  { value: "direnc_bandi", label: "Direnç Bandı" },
+  { value: "bench", label: "Sandalye / Bench" },
+];
+
+export const SPECIAL_CONDITION_OPTIONS: {
+  value: SpecialConditionFlag;
+  label: string;
+}[] = [
+  { value: "hamilelik", label: "Hamilelik" },
+  { value: "emzirme", label: "Emzirme Dönemi" },
+  { value: "yeme_bozuklugu_riski", label: "Yeme Bozukluğu Riski / Öyküsü" },
 ];
 
 export const MEAL_LABELS: Record<MealType, string> = {

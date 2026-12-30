@@ -58,6 +58,9 @@ export function calculateMathPlan(
         : profile.goal === "kas_kazanma"
           ? "Kas Kazanma"
           : "Form Koruma",
+    specialConditions: profile.specialFlags ?? [],
+    medications: profile.medications ?? "",
+    hasChronicDisease: profile.diseases.length > 0,
   });
 
   const genderConstant = profile.gender === "erkek" ? 5 : -161;
@@ -186,10 +189,13 @@ export function calculateMathPlan(
     );
   }
 
-  // 5) Gram cinsinden makro hedefleri (P=4 kcal/g, K=4 kcal/g, Y=9 kcal/g)
+  // 5) Gram cinsinden makro hedefleri (P=4 kcal/g, K=4 kcal/g, Y=9 kcal/g) ve yuvarlama sağlaması
   const targetProtein = Math.round((targetCalories * (proteinPct / 100)) / 4);
   const targetCarbs = Math.round((targetCalories * (carbsPct / 100)) / 4);
   const targetFat = Math.round((targetCalories * (fatPct / 100)) / 9);
+  const macroEnergyCheckKcal =
+    targetProtein * 4 + targetCarbs * 4 + targetFat * 9;
+  const macroRoundingDiffKcal = macroEnergyCheckKcal - targetCalories;
 
   // 6) Su ihtiyacı (kilo başına 33 mL)
   const waterLiters = round1((profile.weightKg * 33) / 1000);
@@ -236,9 +242,11 @@ export function calculateMathPlan(
       result: `${targetCalories} kcal/gün`,
     },
     {
-      title: "5. Makro Gramaj Dönüşümü",
+      title: "5. Makro Gramaj Dönüşümü ve Yuvarlama Kontrolü",
       formula: "Protein/Karb = (Kalori × %) / 4  |  Yağ = (Kalori × %) / 9",
-      substitution: `P:%${proteinPct} | K:%${carbsPct} | Y:%${fatPct}`,
+      substitution: `4×${targetProtein} + 4×${targetCarbs} + 9×${targetFat} = ${macroEnergyCheckKcal} kcal (Fark: ${
+        macroRoundingDiffKcal > 0 ? "+" : ""
+      }${macroRoundingDiffKcal} kcal)`,
       result: `${targetProtein}g P · ${targetCarbs}g K · ${targetFat}g Y`,
     },
   ];
@@ -263,6 +271,8 @@ export function calculateMathPlan(
       carbs: targetCarbs,
       fat: targetFat,
     },
+    macroEnergyCheckKcal,
+    macroRoundingDiffKcal,
     waterLiters,
     sodiumLimitMg,
     mealTargets,
