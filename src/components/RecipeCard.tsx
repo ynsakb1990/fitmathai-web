@@ -16,9 +16,15 @@ interface Props {
 
 export function RecipeCard({ recipe, compact = false, customImages }: Props) {
   const sheet = recipe.catalogSheet;
+  const [sheetFailed, setSheetFailed] = useState(false);
+
   const hasCatalogSheetFile = Boolean(
-    sheet && !customImages?.[recipe.id] && AVAILABLE_CATALOG_SHEETS.includes(sheet.src)
+    sheet &&
+      !sheetFailed &&
+      !customImages?.[recipe.id] &&
+      AVAILABLE_CATALOG_SHEETS.includes(sheet.src)
   );
+
   const resolvedInitial = getRecipeDisplayImage({
     id: recipe.id,
     mealType: recipe.mealType,
@@ -28,6 +34,7 @@ export function RecipeCard({ recipe, compact = false, customImages }: Props) {
   const [imgSrc, setImgSrc] = useState(resolvedInitial || recipe.fallbackImage);
 
   useEffect(() => {
+    setSheetFailed(false);
     setImgSrc(
       getRecipeDisplayImage({
         id: recipe.id,
@@ -36,26 +43,36 @@ export function RecipeCard({ recipe, compact = false, customImages }: Props) {
         customImages,
       }) || recipe.fallbackImage
     );
-  }, [recipe.id, recipe.mealType, recipe.image, recipe.fallbackImage, customImages]);
+  }, [
+    recipe.id,
+    recipe.mealType,
+    recipe.image,
+    recipe.fallbackImage,
+    customImages,
+  ]);
 
   return (
     <article className="flex gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm hover:border-emerald-300 transition">
       <div
-        className={`shrink-0 overflow-hidden rounded-xl bg-slate-100 border border-slate-100 ${
+        className={`relative shrink-0 overflow-hidden rounded-xl bg-slate-100 border border-slate-200 ${
           compact ? "h-16 w-16" : "h-24 w-24 sm:h-28 sm:w-28"
         }`}
       >
         {hasCatalogSheetFile && sheet ? (
-          <div
-            role="img"
-            aria-label={recipe.title}
-            className="h-full w-full bg-no-repeat"
+          <img
+            src={sheet.src}
+            alt={recipe.title}
+            loading="lazy"
+            onError={() => {
+              setSheetFailed(true);
+              setImgSrc(RECIPE_IMAGE_FALLBACK || "/images/recipes/fallback.jpg");
+            }}
+            className="absolute max-w-none object-cover"
             style={{
-              backgroundImage: `url("${sheet.src}")`,
-              backgroundSize: `${sheet.cols * 100}% ${sheet.rows * 100}%`,
-              backgroundPosition: `${
-                sheet.cols > 1 ? (sheet.col / (sheet.cols - 1)) * 100 : 0
-              }% ${sheet.rows > 1 ? (sheet.row / (sheet.rows - 1)) * 100 : 0}%`,
+              width: `${sheet.cols * 100}%`,
+              height: `${sheet.rows * 100}%`,
+              left: `${-sheet.col * 100}%`,
+              top: `${-sheet.row * 100}%`,
             }}
           />
         ) : (
@@ -68,6 +85,8 @@ export function RecipeCard({ recipe, compact = false, customImages }: Props) {
                 setImgSrc(recipe.fallbackImage);
               } else if (imgSrc !== RECIPE_IMAGE_FALLBACK) {
                 setImgSrc(RECIPE_IMAGE_FALLBACK);
+              } else if (imgSrc !== "/images/recipes/fallback.jpg") {
+                setImgSrc("/images/recipes/fallback.jpg");
               }
             }}
             className="h-full w-full object-cover"
