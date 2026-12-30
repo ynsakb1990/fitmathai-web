@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import type { RecipeItem } from "@/data/recipes200";
+import { RECIPE_IMAGE_FALLBACK } from "@/data/recipeImageManifest";
 
 interface Props {
   recipe: RecipeItem;
@@ -29,8 +30,8 @@ export function RecipeCard({ recipe, compact = false }: Props) {
           onError={() => {
             if (imgSrc !== recipe.fallbackImage) {
               setImgSrc(recipe.fallbackImage);
-            } else if (imgSrc !== "/images/recipes/fallback.jpg") {
-              setImgSrc("/images/recipes/fallback.jpg");
+            } else if (imgSrc !== RECIPE_IMAGE_FALLBACK) {
+              setImgSrc(RECIPE_IMAGE_FALLBACK);
             }
           }}
           className="h-full w-full object-cover"

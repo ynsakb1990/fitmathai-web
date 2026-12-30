@@ -1,3 +1,8 @@
+import {
+  RECIPE_IMAGE_FALLBACK,
+  RECIPE_IMAGE_FILES,
+} from "./recipeImageManifest";
+
 export type MealType = "Kahvaltı" | "Ara Öğün" | "Öğle" | "Akşam";
 
 export interface RecipeItem {
@@ -17,44 +22,86 @@ export interface RecipeItem {
   fallbackImage: string;
 }
 
-const MEAL_FALLBACKS: Record<MealType, string> = {
-  "Kahvaltı": "/images/recipes/kahvalti-sebzeli-omlet.jpg",
-  "Ara Öğün": "/images/recipes/ara-elma-badem.jpg",
-  "Öğle": "/images/recipes/ogle-tavuk-kinoa.jpg",
-  "Akşam": "/images/recipes/aksam-firin-somon.jpg",
+const MEAL_PREFIX_BY_TYPE: Record<MealType, string> = {
+  "Kahvaltı": "kahvalti",
+  "Ara Öğün": "ara",
+  "Öğle": "ogle",
+  "Akşam": "aksam",
 };
 
-function detectImage(mealType: MealType, title: string): string {
-  const t = title.toLocaleLowerCase("tr-TR");
+function getFileStem(url: string): string {
+  const file = url.split("/").pop() ?? "";
+  return file.replace(/\.(jpg|jpeg|png|webp)$/i, "").toLowerCase();
+}
 
-  if (mealType === "Kahvaltı") {
-    if (t.includes("avokado") || t.includes("nohut"))
-      return "/images/recipes/kahvalti-nohut-avokado.jpg";
-    if (t.includes("yulaf")) return "/images/recipes/kahvalti-yulaf-kasesi.jpg";
-    return "/images/recipes/kahvalti-sebzeli-omlet.jpg";
+function slugifyTr(text: string): string {
+  return text
+    .toLocaleLowerCase("tr-TR")
+    .replace(/ğ/g, "g")
+    .replace(/ü/g, "u")
+    .replace(/ş/g, "s")
+    .replace(/ı/g, "i")
+    .replace(/ö/g, "o")
+    .replace(/ç/g, "c")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function hashString(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i += 1) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h >>> 0);
+}
+
+const IMAGE_BY_STEM = new Map<string, string>(
+  RECIPE_IMAGE_FILES.map((url) => [getFileStem(url), url])
+);
+
+function getMealImagePool(mealType: MealType): string[] {
+  const prefix = MEAL_PREFIX_BY_TYPE[mealType];
+  const matched = RECIPE_IMAGE_FILES.filter((url) =>
+    getFileStem(url).startsWith(`${prefix}-`)
+  );
+  return matched.length > 0 ? matched : RECIPE_IMAGE_FILES;
+}
+
+const MEAL_FALLBACKS: Record<MealType, string> = {
+  "Kahvaltı": getMealImagePool("Kahvaltı")[0] ?? RECIPE_IMAGE_FALLBACK,
+  "Ara Öğün": getMealImagePool("Ara Öğün")[0] ?? RECIPE_IMAGE_FALLBACK,
+  "Öğle": getMealImagePool("Öğle")[0] ?? RECIPE_IMAGE_FALLBACK,
+  "Akşam": getMealImagePool("Akşam")[0] ?? RECIPE_IMAGE_FALLBACK,
+};
+
+function resolveRecipeImage(
+  mealType: MealType,
+  id: string,
+  title: string,
+  index: number,
+  prevImage: string | null
+): string {
+  const prefix = MEAL_PREFIX_BY_TYPE[mealType];
+  const slug = slugifyTr(title);
+
+  // 1) Tarifin kendi id veya slug'ına birebir uyan dosya varsa onu kullan
+  const exactCandidates = [id.toLowerCase(), slug, `${prefix}-${slug}`];
+  for (const candidate of exactCandidates) {
+    const exact = IMAGE_BY_STEM.get(candidate);
+    if (exact) return exact;
   }
 
-  if (mealType === "Ara Öğün") {
-    if (t.includes("kefir") || t.includes("chia"))
-      return "/images/recipes/ara-kefir-muz-chia.jpg";
-    if (t.includes("nohut") || t.includes("leblebi") || t.includes("mısır"))
-      return "/images/recipes/ara-kavrulmus-nohut-meyve.jpg";
-    return "/images/recipes/ara-elma-badem.jpg";
-  }
+  // 2) Yoksa aynı mealType içindeki mevcut görselleri index/hash ile dağıt
+  const pool = getMealImagePool(mealType);
+  if (pool.length === 0) return RECIPE_IMAGE_FALLBACK;
 
-  if (mealType === "Öğle") {
-    if (t.includes("mercimek") || t.includes("bulgur") || t.includes("ezogelin"))
-      return "/images/recipes/ogle-mercimek-bulgur.jpg";
-    if (t.includes("pirinç") || t.includes("nohut") || t.includes("fasulye"))
-      return "/images/recipes/ogle-zeytinyagli-pirinc-nohut.jpg";
-    return "/images/recipes/ogle-tavuk-kinoa.jpg";
+  let pick = (hashString(`${id}|${slug}`) + index) % pool.length;
+  // Yan yana kartların aynı görselde takılmasını önle
+  if (pool.length > 1 && pool[pick] === prevImage) {
+    pick = (pick + 1) % pool.length;
   }
-
-  if (t.includes("somon") || t.includes("balık") || t.includes("levrek"))
-    return "/images/recipes/aksam-firin-somon.jpg";
-  if (t.includes("fasulye") || t.includes("barbunya") || t.includes("kabak"))
-    return "/images/recipes/aksam-zeytinyagli-kuru-fasulye-kabak.jpg";
-  return "/images/recipes/aksam-hindi-sebze-sote.jpg";
+  return pool[pick];
 }
 
 function tHasMeat(s: string): boolean {
@@ -183,20 +230,24 @@ function parseRawSection(
   prefix: string,
   rawLines: string
 ): RecipeItem[] {
+  let prevImage: string | null = null;
   return rawLines
     .trim()
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean)
-    .map((line) => {
+    .map((line, index) => {
       const [noStr, title, detail] = line.split("\t").map((x) => x.trim());
       const no = Number(noStr);
+      const id = `${prefix}-${no}`;
       const fullText = `${title} ${detail ?? ""}`;
       const [ingredientsPart, ...restSteps] = (detail ?? "").split(". ");
       const macros = estimateMacros(mealType, fullText);
+      const image = resolveRecipeImage(mealType, id, title, index, prevImage);
+      prevImage = image;
 
       return {
-        id: `${prefix}-${no}`,
+        id,
         code: `${prefix.toUpperCase()}-${String(no).padStart(2, "0")}`,
         title,
         mealType,
@@ -205,8 +256,8 @@ function parseRawSection(
         ...macros,
         allergens: detectAllergens(fullText),
         chronicRestrictions: detectChronicFlags(fullText),
-        image: detectImage(mealType, title),
-        fallbackImage: MEAL_FALLBACKS[mealType],
+        image,
+        fallbackImage: RECIPE_IMAGE_FALLBACK || MEAL_FALLBACKS[mealType],
       };
     });
 }

@@ -5,6 +5,7 @@
   "description": "TÜBİTAK 2204-A için matematik, spor ve kişiye özel diyet/tarif planlama web prototipi",
   "scripts": {
     "dev": "next dev",
+    "prebuild": "node scripts/syncRecipeImages.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "next lint"
