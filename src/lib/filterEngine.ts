@@ -37,7 +37,8 @@ function calculateBaseMacros(recipe: Recipe) {
 function calcFitPenalty(
   recipe: Recipe,
   profile: UserProfile,
-  mealTarget?: MealTarget
+  mealTarget?: MealTarget,
+  swapFocus?: string
 ): number {
   const base = calculateBaseMacros(recipe);
   const proteinRatio = base.calories > 0 ? (base.protein * 4) / base.calories : 0;
@@ -95,6 +96,22 @@ function calcFitPenalty(
     if (recipe.suitableFor.includes(disease)) penalty -= 3;
   }
 
+  // Adaptif odak bonusu (sert alerji/hastalık filtresini asla aşmaz)
+  if (swapFocus === "high_satiety_low_gi") {
+    const tagsLower = recipe.nutritionTags.map((t) => t.toLowerCase()).join(" ");
+    if (
+      tagsLower.includes("lif") ||
+      tagsLower.includes("düşük glisemik") ||
+      tagsLower.includes("dusuk glisemik") ||
+      tagsLower.includes("tok")
+    ) {
+      penalty -= 8;
+    }
+    if (recipe.suitableFor.includes("diyabet")) penalty -= 5;
+  } else if (swapFocus === "balanced_protein") {
+    penalty -= proteinRatio * 20;
+  }
+
   return penalty;
 }
 
@@ -108,7 +125,8 @@ export function filterRecipesForUser(
   recipes: Recipe[],
   profile: UserProfile,
   mathPlan?: MathPlan,
-  variantOffset = 0
+  variantOffset = 0,
+  swapFocus?: string
 ): FilterResult {
   const safeRecipes: Recipe[] = [];
   const excludedRecipes: ExcludedRecipe[] = [];
@@ -186,7 +204,7 @@ export function filterRecipesForUser(
     const ranked = candidates
       .map((recipe) => ({
         recipe,
-        penalty: calcFitPenalty(recipe, profile, mealTarget),
+        penalty: calcFitPenalty(recipe, profile, mealTarget, swapFocus),
       }))
       .sort((a, b) => a.penalty - b.penalty);
 

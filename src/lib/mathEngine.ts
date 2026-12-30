@@ -31,7 +31,10 @@ function classifyBmi(bmi: number): string {
  * Mifflin-St Jeor denklemi, TDEE, hedef kalorisi, makro oranları
  * ve günlük öğün dağılımını hesaplar.
  */
-export function calculateMathPlan(profile: UserProfile): MathPlan {
+export function calculateMathPlan(
+  profile: UserProfile,
+  targetCaloriesOverride?: number
+): MathPlan {
   const heightM = profile.heightCm / 100;
   const bmi = round1(profile.weightKg / (heightM * heightM));
   const bmiCategory = classifyBmi(bmi);
@@ -61,7 +64,21 @@ export function calculateMathPlan(profile: UserProfile): MathPlan {
   let targetCalories = tdee + goalAdjustment;
   let safetyNote: string | null = null;
 
-  if (targetCalories < minSafeCalories) {
+  if (typeof targetCaloriesOverride === "number" && Number.isFinite(targetCaloriesOverride)) {
+    const roundedOverride = Math.round(targetCaloriesOverride);
+    if (roundedOverride < minSafeCalories) {
+      targetCalories = minSafeCalories;
+      safetyNote = `Adaptif hedef güvenli alt sınır nedeniyle ${minSafeCalories} kcal olarak sabitlendi.`;
+    } else {
+      targetCalories = roundedOverride;
+      const diffFromBase = targetCalories - (tdee + goalAdjustment);
+      if (diffFromBase !== 0) {
+        safetyNote = `Adaptif günlük dengeleme aktif: Hedef ${targetCalories} kcal (temel hedeften ${
+          diffFromBase > 0 ? `+${diffFromBase}` : diffFromBase
+        } kcal).`;
+      }
+    }
+  } else if (targetCalories < minSafeCalories) {
     safetyNote = `Güvenli alt sınır uygulandı: Hesaplanan ${targetCalories} kcal değeri ${minSafeCalories} kcal sınırına yükseltildi.`;
     targetCalories = minSafeCalories;
   }

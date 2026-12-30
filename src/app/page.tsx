@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import recipesData from "@/data/recipes.json";
+import { AdherenceTrackerTable } from "@/components/AdherenceTrackerTable";
 import {
   ClinicalSwapAccordion,
   type RecipeDetail,
@@ -23,6 +24,10 @@ import {
   evaluateRecipesForProfile,
   type RecipeItem,
 } from "@/lib/recipeEvaluator";
+import {
+  type DailyChecklistRow,
+  type MealSlot,
+} from "@/lib/adherencePlanner";
 import {
   ResultsDashboard,
   SelectedExerciseItem,
@@ -69,6 +74,40 @@ const RECIPES_BY_ID: Record<string, Recipe> = Object.fromEntries(
 );
 const FALLBACK_RECIPE_IMAGE = "/images/recipes/fallback.jpg";
 const FALLBACK_EXERCISE_IMAGE = "/images/exercises/fallback.svg";
+const TRACKER_STORAGE_KEY = "fitmathai_tracker_v1";
+
+function addDaysISO(baseISO: string, offsetDays: number): string {
+  const [y, m, d] = baseISO.split("-").map(Number);
+  const dt = new Date(Date.UTC(y || 2026, (m || 1) - 1, (d || 1) + offsetDays));
+  const yy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(dt.getUTCDate()).padStart(2, "0");
+  return `${yy}-${mm}-${dd}`;
+}
+
+function getTodayISO(): string {
+  const now = new Date();
+  const yy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  const dd = String(now.getDate()).padStart(2, "0");
+  return `${yy}-${mm}-${dd}`;
+}
+
+function createInitialDayOneRow(targetKcal: number, dateISO: string): DailyChecklistRow {
+  return {
+    dayIndex: 1,
+    dateISO,
+    targetKcal,
+    checks: {
+      "Kahvaltı": false,
+      "Öğle": false,
+      "Akşam": false,
+      "Ara Öğün": false,
+      exercise: false,
+    },
+    actualKcal: 0,
+  };
+}
 
 // recipes.json kayıtlarını evaluateRecipesForProfile için normalize edilmiş anahtarlara çevir
 function normalizeIngredientKeys(recipe: Recipe): string[] {
@@ -196,6 +235,17 @@ function GenderAvatar({ gender }: { gender: Gender }) {
 export default function HomePage() {
   const [profile, setProfile] = useState<UserProfile>(INITIAL_PROFILE);
   const [planVariant, setPlanVariant] = useState(0);
+  const [adaptedOverride, setAdaptedOverride] = useState<{
+    targetCalories: number;
+    swapFocus: string;
+  } | null>(null);
+  const [trackerRows, setTrackerRows] = useState<DailyChecklistRow[]>(() => [
+    createInitialDayOneRow(
+      calculateMathPlan(INITIAL_PROFILE).targetCalories,
+      "2026-12-30"
+    ),
+  ]);
+  const [trackerHydrated, setTrackerHydrated] = useState(false);
   const [selectedMeal, setSelectedMeal] = useState<ScaledMeal | null>(null);
   const [selectedExercise, setSelectedExercise] =
     useState<SelectedExerciseItem | null>(null);
@@ -203,6 +253,49 @@ export default function HomePage() {
   const [selectedDayIndex, setSelectedDayIndex] = useState(0);
   const [strictMode, setStrictMode] = useState(false);
   const resultsRef = useRef<HTMLDivElement>(null);
+
+  // localStorage'dan takip tablosunu yükle; ilk açılışta Gün 1 satırı oluştur
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(TRACKER_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as unknown;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setTrackerRows(parsed as DailyChecklistRow[]);
+          setTrackerHydrated(true);
+          return;
+        }
+      }
+      setTrackerRows([
+        createInitialDayOneRow(
+          calculateMathPlan(INITIAL_PROFILE).targetCalories,
+          getTodayISO()
+        ),
+      ]);
+    } catch {
+      setTrackerRows([
+        createInitialDayOneRow(
+          calculateMathPlan(INITIAL_PROFILE).targetCalories,
+          getTodayISO()
+        ),
+      ]);
+    } finally {
+      setTrackerHydrated(true);
+    }
+  }, []);
+
+  // Takip tablosu değişikliklerini localStorage'da kalıcı tut
+  useEffect(() => {
+    if (!trackerHydrated) return;
+    try {
+      window.localStorage.setItem(
+        TRACKER_STORAGE_KEY,
+        JSON.stringify(trackerRows)
+      );
+    } catch {
+      // Depolama kotası/erişim hatalarını sessizce yut
+    }
+  }, [trackerRows, trackerHydrated]);
 
   const handleClearHealth = () => {
     setProfile((prev) => ({ ...prev, allergies: [], diseases: [] }));
@@ -237,11 +330,23 @@ export default function HomePage() {
     };
   }, [selectedMeal, selectedExercise]);
 
-  const mathPlan = useMemo(() => calculateMathPlan(profile), [profile]);
+  const baseMathPlan = useMemo(() => calculateMathPlan(profile), [profile]);
+
+  const mathPlan = useMemo(
+    () => calculateMathPlan(profile, adaptedOverride?.targetCalories),
+    [profile, adaptedOverride]
+  );
 
   const filterResult = useMemo(
-    () => filterRecipesForUser(RECIPES, profile, mathPlan, planVariant),
-    [profile, mathPlan, planVariant]
+    () =>
+      filterRecipesForUser(
+        RECIPES,
+        profile,
+        mathPlan,
+        planVariant,
+        adaptedOverride?.swapFocus
+      ),
+    [profile, mathPlan, planVariant, adaptedOverride]
   );
 
   const scalingResult = useMemo(
@@ -484,11 +589,68 @@ export default function HomePage() {
   // Kişi değiştiğinde eski seçili gün, alternatif sıra, modal ve geçici durumları sıfırla
   useEffect(() => {
     setPlanVariant(0);
+    setAdaptedOverride(null);
     setSelectedDayIndex(0);
     setSelectedMeal(null);
     setSelectedExercise(null);
     setModalPaused(false);
   }, [profileSignature]);
+
+  const handleToggleTrackerCheck = (
+    dayIndex: number,
+    key: MealSlot | "exercise"
+  ) => {
+    setTrackerRows((prev) =>
+      prev.map((row) =>
+        row.dayIndex === dayIndex
+          ? {
+              ...row,
+              checks: {
+                ...row.checks,
+                [key]: !row.checks[key],
+              },
+              actualKcal: 0,
+            }
+          : row
+      )
+    );
+  };
+
+  const handleGenerateNextDay = (
+    adaptedTargetKcal: number,
+    swapFocus: string
+  ) => {
+    setAdaptedOverride({
+      targetCalories: adaptedTargetKcal,
+      swapFocus,
+    });
+    // Aynı alerji/hastalık filtresiyle sıradaki yeni 4 öğünlük planı seç
+    setPlanVariant((prev) => prev + 1);
+
+    setTrackerRows((prev) => {
+      const last = prev[prev.length - 1];
+      const nextIndex = last ? last.dayIndex + 1 : 1;
+      const nextDateISO = last ? addDaysISO(last.dateISO, 1) : getTodayISO();
+      const nextRow: DailyChecklistRow = {
+        dayIndex: nextIndex,
+        dateISO: nextDateISO,
+        targetKcal: adaptedTargetKcal,
+        checks: {
+          "Kahvaltı": false,
+          "Öğle": false,
+          "Akşam": false,
+          "Ara Öğün": false,
+          exercise: false,
+        },
+        actualKcal: 0,
+      };
+      return [...prev, nextRow];
+    });
+
+    setTimeout(() => {
+      resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 60);
+  };
 
   const handleCalculate = () => {
     setTimeout(() => {
@@ -555,6 +717,39 @@ export default function HomePage() {
           items={clinicalSwapItems}
           strictMode={strictMode}
         />
+
+        {/* Günlük Program Takip Tablosu ve Ertesi Gün Adaptif Plan Motoru */}
+        <div className="space-y-2">
+          <AdherenceTrackerTable
+            rows={trackerRows}
+            baseDailyTargetKcal={baseMathPlan.targetCalories}
+            sex={profile.gender === "kadin" ? "female" : "male"}
+            goal={weightGoalType}
+            remainingDays={Math.max(3, weightGoalPlan.estimatedWeeks * 7 - trackerRows.length)}
+            onToggleCheck={handleToggleTrackerCheck}
+            onGenerateNextDay={handleGenerateNextDay}
+          />
+          {adaptedOverride && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs text-emerald-900">
+              <span>
+                <strong>Adaptif Günlük Plan Aktif:</strong> Yeni hedef{" "}
+                <strong>{adaptedOverride.targetCalories} kcal</strong> (Temel hedef:{" "}
+                {baseMathPlan.targetCalories} kcal) · Tarifler alerji/hastalık
+                filtrenize göre güncellendi.
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setAdaptedOverride(null);
+                  setPlanVariant(0);
+                }}
+                className="rounded-lg border border-emerald-300 bg-white px-2.5 py-1 font-semibold text-emerald-800 hover:bg-emerald-100 transition"
+              >
+                Temel Hedefe Dön
+              </button>
+            </div>
+          )}
+        </div>
 
         <div ref={resultsRef} className="scroll-mt-20">
           <ResultsDashboard
