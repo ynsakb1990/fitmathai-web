@@ -416,6 +416,7 @@ export function ResultsDashboard({
                       src={meal.recipe.imageUrl || fallbackImageUrl}
                       alt=""
                       aria-hidden="true"
+                      loading="lazy"
                       onError={(e) => {
                         const img = e.currentTarget;
                         if (!img.dataset.fallbackApplied) {

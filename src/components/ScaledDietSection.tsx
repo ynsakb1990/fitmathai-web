@@ -4,6 +4,15 @@ import React, { useMemo } from 'react';
 import { buildPersonalizedPlan, getProfileSignature, type UserProfile } from '@/lib/personalizedPlan';
 import { getScaledRecipe, MEAL_RECIPES } from '@/lib/mealRecipes';
 import { MealImage } from '@/components/MealImage';
+import { RecipeCard } from '@/components/RecipeCard';
+import type { MealType as CatalogMealType, RecipeItem } from '@/data/recipes200';
+
+const FALLBACK_BY_LABEL: Record<string, string> = {
+  'Kahvaltı': '/images/recipes/kahvalti-sebzeli-omlet.jpg',
+  'Öğle': '/images/recipes/ogle-tavuk-kinoa.jpg',
+  'Akşam': '/images/recipes/aksam-firin-somon.jpg',
+  'Ara Öğün': '/images/recipes/ara-elma-badem.jpg',
+};
 
 interface ScaledDietSectionProps {
   profile: UserProfile;
@@ -190,11 +199,11 @@ export function ScaledDietSection({
               }`}
             >
               <MealImage
-                key={`${signature}-${featuredMeal.id}-${featuredRecipe?.image ?? ''}`}
+                key={`${signature}-${featuredMeal.id}-${MEAL_IMAGES[featuredMeal.id] ?? ''}`}
                 mealId={featuredMeal.id}
                 title={featuredMeal.title}
                 calories={featuredMeal.calories}
-                imageSrc={featuredRecipe?.image}
+                imageSrc={MEAL_IMAGES[featuredMeal.id] ?? featuredRecipe?.image}
                 profileSignature={signature}
               />
 
@@ -225,37 +234,50 @@ export function ScaledDietSection({
           const scaledGrams = Math.round(baseGrams * scaleFactor);
           const scaledCalories = Math.round(meal.calories * scaleFactor);
           const recipeDetail = getScaledRecipe(meal.id, scaleFactor);
-          const primarySrc = recipeDetail?.image ?? `/meals/${meal.id}.jpg`;
+          const mealTypeLabel = label as CatalogMealType;
+          const fallbackImg =
+            FALLBACK_BY_LABEL[label] ?? '/images/recipes/fallback.jpg';
+          const primaryImg = MEAL_IMAGES[meal.id] ?? fallbackImg;
+
+          const cardRecipe: RecipeItem = {
+            id: meal.id,
+            code: meal.id.toUpperCase(),
+            title: meal.title,
+            mealType: mealTypeLabel,
+            ingredientsSummary: recipeDetail
+              ? recipeDetail.ingredients
+                  .map((i) => `${i.name} (${i.grams} g)`)
+                  .join(', ')
+              : `${scaledGrams} g porsiyon`,
+            instructions: recipeDetail ? recipeDetail.steps.join(' ') : '',
+            caloriesKcal: scaledCalories,
+            proteinG: Math.round((scaledCalories * 0.25) / 4),
+            carbsG: Math.round((scaledCalories * 0.45) / 4),
+            fatG: Math.round((scaledCalories * 0.3) / 9),
+            allergens: meal.allergens,
+            chronicRestrictions: meal.blockedConditions,
+            image: primaryImg,
+            fallbackImage: fallbackImg,
+          };
 
           return (
             <div
               key={`${signature}-${selectedDayIndex}-${key}-${meal.id}`}
-              className="rounded-xl bg-[#191A22] border border-white/10 overflow-hidden flex flex-col"
+              className="rounded-2xl bg-[#191A22] border border-white/10 p-3 flex flex-col gap-3"
             >
-              <div className="relative">
-                <MealImage
-                  key={`${signature}-${selectedDayIndex}-${meal.id}-${primarySrc}`}
-                  mealId={meal.id}
-                  title={meal.title}
-                  calories={scaledCalories}
-                  imageSrc={primarySrc}
-                  profileSignature={signature}
-                />
-                {recipeDetail && (
-                  <span className="absolute top-2.5 right-2.5 rounded-full bg-slate-950/80 border border-white/15 px-2.5 py-0.5 text-[11px] font-medium text-slate-100">
-                    {recipeDetail.prepMin} dk
-                  </span>
-                )}
-              </div>
+              <RecipeCard recipe={cardRecipe} />
 
-              <div className="p-4 space-y-3 flex-1 flex flex-col">
-                <div className="flex items-center justify-between text-xs text-teal-300 font-medium">
-                  <span>{label}</span>
+              <div className="px-1 space-y-2.5 flex-1 flex flex-col text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-teal-300 font-medium">
                   <span>
-                    {scaledGrams} g · {scaledCalories} kcal
+                    {scaledGrams} g toplam · {scaleFactor}x ölçek
                   </span>
+                  {recipeDetail && (
+                    <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-slate-200">
+                      {recipeDetail.prepMin} dk
+                    </span>
+                  )}
                 </div>
-                <h3 className="text-sm font-semibold text-white">{meal.title}</h3>
                 <div className="flex flex-wrap gap-1.5">
                   {meal.tags.map((tag) => (
                     <span
@@ -268,7 +290,7 @@ export function ScaledDietSection({
                 </div>
 
                 {recipeDetail && (
-                  <div className="pt-2.5 mt-auto border-t border-white/10 space-y-2.5 text-xs">
+                  <div className="pt-2 mt-auto border-t border-white/10 space-y-2">
                     <div>
                       <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1">
                         Ölçeklenmiş Malzemeler ({scaleFactor}x)

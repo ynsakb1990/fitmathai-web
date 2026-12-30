@@ -24,24 +24,30 @@ export function MealImage({
   imageSrc,
   profileSignature = '',
 }: MealImageProps) {
-  const [imageFailed, setImageFailed] = useState(false);
+  const [fallbackStep, setFallbackStep] = useState<0 | 1 | 2>(0);
   const prefix = mealId.charAt(0).toLowerCase();
   const [fromColor, toColor] = PALETTE[prefix] ?? ['#1e293b', '#0f172a'];
 
-  const resolvedSrc = imageSrc
-    ? profileSignature && !imageSrc.startsWith('data:')
-      ? `${imageSrc}?v=${encodeURIComponent(profileSignature)}`
-      : imageSrc
-    : undefined;
+  const resolvedSrc =
+    fallbackStep === 0 && imageSrc
+      ? profileSignature && !imageSrc.startsWith('data:')
+        ? `${imageSrc}?v=${encodeURIComponent(profileSignature)}`
+        : imageSrc
+      : fallbackStep === 1
+        ? '/images/recipes/fallback.jpg'
+        : undefined;
 
-  if (resolvedSrc && !imageFailed) {
+  if (resolvedSrc && fallbackStep < 2) {
     return (
       <div className="relative h-44 w-full overflow-hidden bg-slate-900">
         <img
-          key={`${profileSignature}-${mealId}`}
+          key={`${profileSignature}-${mealId}-${fallbackStep}`}
           src={resolvedSrc}
           alt={title}
-          onError={() => setImageFailed(true)}
+          loading="lazy"
+          onError={() =>
+            setFallbackStep((prev) => (prev === 0 ? 1 : 2))
+          }
           className="h-full w-full object-cover"
         />
       </div>
