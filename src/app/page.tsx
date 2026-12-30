@@ -1099,6 +1099,7 @@ export default function HomePage() {
                 totals={fiveMealProgram.totals}
                 filterAudit={fiveMealProgram.filterAudit}
                 swapFocus={activeSwapFocus}
+                onSelectDay={(dayIdx) => setActiveDayIndex(dayIdx)}
                 onSwapSlot={(slotKey) =>
                   setSlotOffsets((prev) => ({
                     ...prev,

@@ -242,6 +242,9 @@ export interface WorkoutPlan {
   title: string;
   weeklyFrequency: number;
   weeklyCalories: number;
+  weeklyActiveMinutes?: number;
+  restDaysCount?: number;
+  restRecoveryCalories?: number;
   safetyAdaptations: string[];
   days: WorkoutDay[];
 }

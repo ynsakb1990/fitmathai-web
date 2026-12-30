@@ -480,12 +480,19 @@ export function buildWorkoutPlan(
   }
 
   const activeDays = days.filter((d) => !d.isRest);
-  const weeklyCalories = days.reduce((s, d) => s + d.totalCalories, 0);
+  const restDays = days.filter((d) => d.isRest);
+  // Haftalık aktif spor enerjisi ve süresi dinlenme günlerinden ayrı hesaplanır
+  const weeklyCalories = activeDays.reduce((s, d) => s + d.totalCalories, 0);
+  const weeklyActiveMinutes = activeDays.reduce((s, d) => s + d.totalMinutes, 0);
+  const restRecoveryCalories = restDays.reduce((s, d) => s + d.totalCalories, 0);
 
   return {
     title,
     weeklyFrequency: activeDays.length,
     weeklyCalories,
+    weeklyActiveMinutes,
+    restDaysCount: restDays.length,
+    restRecoveryCalories,
     safetyAdaptations,
     days,
   };

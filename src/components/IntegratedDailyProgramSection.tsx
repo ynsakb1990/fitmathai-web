@@ -26,7 +26,18 @@ export interface IntegratedDailyProgramProps {
   filterAudit: IntegratedFilterAudit;
   swapFocus?: "high_satiety_low_gi" | "balanced_protein" | "standard";
   onSwapSlot: (slotKey: IntegratedMealSlotEntry["slotKey"]) => void;
+  onSelectDay?: (dayIndex: number) => void;
 }
+
+const WEEK_DAYS = [
+  { dayIndex: 1, short: "Pzt", full: "Pazartesi" },
+  { dayIndex: 2, short: "Sal", full: "Salı" },
+  { dayIndex: 3, short: "Çar", full: "Çarşamba" },
+  { dayIndex: 4, short: "Per", full: "Perşembe" },
+  { dayIndex: 5, short: "Cum", full: "Cuma" },
+  { dayIndex: 6, short: "Cmt", full: "Cumartesi" },
+  { dayIndex: 7, short: "Paz", full: "Pazar" },
+];
 
 const SWAP_FOCUS_BADGE: Record<
   "high_satiety_low_gi" | "balanced_protein" | "standard",
@@ -45,9 +56,12 @@ export function IntegratedDailyProgramSection({
   filterAudit,
   swapFocus = "standard",
   onSwapSlot,
+  onSelectDay,
 }: IntegratedDailyProgramProps) {
   const [openInstructions, setOpenInstructions] = useState<Record<string, boolean>>({});
   const [showExcluded, setShowExcluded] = useState(false);
+  const currentDayInfo =
+    WEEK_DAYS[((activeDayIndex - 1) % 7 + 7) % 7] ?? WEEK_DAYS[0];
 
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-4">
@@ -59,7 +73,7 @@ export function IntegratedDailyProgramSection({
               Günlük 5 Öğünlük Diyet Programı ve Ölçeklenmiş Tarifler
             </h3>
             <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
-              Gün {activeDayIndex}
+              Gün {activeDayIndex} · {currentDayInfo.full}
             </span>
             <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-700">
               {SWAP_FOCUS_BADGE[swapFocus]}
@@ -88,6 +102,40 @@ export function IntegratedDailyProgramSection({
           </span>
         </div>
       </div>
+
+      {/* 7 Benzersiz Gün Seçici (Tek Merkezi 5 Öğünlü Veri Kaynağı) */}
+      {onSelectDay && (
+        <div
+          className="flex flex-wrap items-center gap-1.5"
+          role="tablist"
+          aria-label="Haftalık 5 öğünlü gün seçici"
+        >
+          {WEEK_DAYS.map((d) => {
+            const isActive =
+              (((activeDayIndex - 1) % 7) + 7) % 7 === d.dayIndex - 1;
+            return (
+              <button
+                key={d.full}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => onSelectDay(d.dayIndex)}
+                title={`${d.full} (5 öğünlü tam program)`}
+                className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+                  isActive
+                    ? "border-emerald-700 bg-emerald-700 text-white shadow-sm"
+                    : "border-slate-200 bg-slate-50 text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/50"
+                }`}
+              >
+                {d.short}
+              </button>
+            );
+          })}
+          <span className="ml-auto text-[11px] text-slate-500">
+            Her günde 5 öğün tek merkezden üretilir
+          </span>
+        </div>
+      )}
 
       {/* Günlük Toplam vs Hedef & Atwater Makro Enerji Farkı */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">

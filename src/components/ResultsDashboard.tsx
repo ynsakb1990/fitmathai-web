@@ -765,8 +765,17 @@ export function ResultsDashboard({
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <div className="text-sm font-medium text-slate-700">
-              Haftada <strong>{workoutPlan.weeklyFrequency} gün</strong> · ~
-              <strong>{workoutPlan.weeklyCalories} kcal</strong>/hafta
+              Aktif: <strong>{workoutPlan.weeklyFrequency} gün</strong>
+              {workoutPlan.weeklyActiveMinutes
+                ? ` · ${workoutPlan.weeklyActiveMinutes} dk`
+                : ""}
+              {" · "}tahmini ~<strong>{workoutPlan.weeklyCalories} kcal</strong>/hafta
+              {typeof workoutPlan.restDaysCount === "number" &&
+                workoutPlan.restDaysCount > 0 && (
+                  <span className="ml-2 text-xs text-slate-500">
+                    ({workoutPlan.restDaysCount} dinlenme günü ayrı)
+                  </span>
+                )}
             </div>
             {allExerciseKeys.length > 0 && (
               <button

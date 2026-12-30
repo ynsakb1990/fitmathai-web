@@ -303,5 +303,26 @@ test("13. Merkezi unifiedMathEngine (7 fonksiyon) ve benzersiz gün etiketleri",
   }
 });
 
+// 14. Kaynak düzeyinde Atwater eşitliği ve aktif/dinlenme spor ayrımı
+test("14. Kaynak düzeyinde Atwater (4P+4K+9Y) ve dinlenme/aktif spor ayrımı", () => {
+  const r200 = fs.readFileSync("src/data/recipes200.ts", "utf8");
+  assert.ok(
+    r200.includes("Math.round(b.p * 4 + b.c * 4 + b.f * 9)"),
+    "recipes200.ts kaloriyi doğrudan 4P+4K+9Y ile üretmeli"
+  );
+  const scaleSrc = fs.readFileSync("src/lib/scalingEngine.ts", "utf8");
+  assert.ok(
+    scaleSrc.includes("round1(protein * 4 + carbs * 4 + fat * 9)"),
+    "scalingEngine.ts kaloriyi doğrudan Atwater ile hesaplamalı"
+  );
+  const wSrc = fs.readFileSync("src/lib/workoutEngine.ts", "utf8");
+  assert.ok(wSrc.includes("weeklyActiveMinutes"), "Haftalık aktif dakika ayrı hesaplanmalı");
+  assert.ok(wSrc.includes("restRecoveryCalories"), "Dinlenme günü enerjisi aktif spordan ayrılmalı");
+  const intSrc = fs.readFileSync("src/components/IntegratedDailyProgramSection.tsx", "utf8");
+  for (const abbr of ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"]) {
+    assert.ok(intSrc.includes(`"${abbr}"`), `IntegratedDailyProgramSection gün eksik: ${abbr}`);
+  }
+});
+
 console.log(`=== SONUÇ: ${passed} BAŞARILI / ${failed} BAŞARISIZ ===`);
 if (failed > 0) process.exit(1);

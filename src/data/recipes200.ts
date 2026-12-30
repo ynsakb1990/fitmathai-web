@@ -252,7 +252,6 @@ function estimateMacros(mealType: MealType, rawText: string) {
     s.includes("tahin") ||
     s.includes("ceviz")
   ) {
-    b.kcal += 70;
     b.f += 6;
   }
   if (
@@ -262,10 +261,11 @@ function estimateMacros(mealType: MealType, rawText: string) {
     s.includes("bazlama") ||
     s.includes("pişi")
   ) {
-    b.kcal += 80;
     b.c += 16;
   }
-  return { caloriesKcal: b.kcal, proteinG: b.p, carbsG: b.c, fatG: b.f };
+  // Enerji değeri doğrudan Atwater (4P + 4K + 9Y) formülünden türetilir (sıfır tutarsızlık)
+  const caloriesKcal = Math.round(b.p * 4 + b.c * 4 + b.f * 9);
+  return { caloriesKcal, proteinG: b.p, carbsG: b.c, fatG: b.f };
 }
 
 function detectAllergens(rawText: string): string[] {

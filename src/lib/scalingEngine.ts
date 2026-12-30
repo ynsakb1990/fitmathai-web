@@ -91,10 +91,11 @@ export function scaleMealPlan(
         const roundedGrams = roundToKitchenGrams(exactScaledGrams);
         const ratio = roundedGrams / 100;
 
-        const calories = round1(ing.caloriesPer100g * ratio);
         const protein = round1(ing.proteinPer100g * ratio);
         const carbs = round1(ing.carbsPer100g * ratio);
         const fat = round1(ing.fatPer100g * ratio);
+        // Kalori her zaman Atwater (4P + 4K + 9Y) ile tutarlı hesaplanır
+        const calories = round1(protein * 4 + carbs * 4 + fat * 9);
 
         actualCalories += calories;
         actualProtein += protein;
