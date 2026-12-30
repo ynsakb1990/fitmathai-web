@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import recipesData from "@/data/recipes.json";
 import { AdherenceTrackerTable } from "@/components/AdherenceTrackerTable";
+import { RecipeCatalogSection } from "@/components/RecipeCatalogSection";
 import {
   ClinicalSwapAccordion,
   type RecipeDetail,
@@ -871,6 +872,13 @@ export default function HomePage() {
             onRefreshPlan={handleRefreshPlan}
           />
         </section>
+
+        {/* 200 Tariflik Alerji & Hastalık Filtreli Kütüphane */}
+        <RecipeCatalogSection
+          allergies={profile.allergies}
+          diseases={profile.diseases}
+          defaultOpen={false}
+        />
       </main>
 
       {/* Tarif Görseli Lightbox Modalı */}
