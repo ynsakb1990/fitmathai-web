@@ -222,7 +222,7 @@ test("10. Haftalık plan testi (seviye/ekipman filtresi + dinlenme günü)", () 
   assert.ok(wSrc.includes("hasBench"));
   assert.ok(wSrc.includes('makeDay("Pazar", "Dinlenme", true, [])'));
   const dSrc = fs.readFileSync("src/components/ResultsDashboard.tsx", "utf8");
-  assert.ok(dSrc.includes("(yaklaşık)"));
+  assert.ok(dSrc.includes("(tahmini / yaklaşık)"));
 });
 
 // 11. Profil kayıt ve adaptif takip testi

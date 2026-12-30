@@ -673,7 +673,7 @@ export function ResultsDashboard({
                     </span>
                     <span className="inline-flex items-center gap-1 text-emerald-700 font-medium">
                       <ShieldCheck className="h-3.5 w-3.5" />
-                      Kısıtlarınıza Uygun
+                      Seçili Filtreye Uygun (Eğitsel)
                     </span>
                   </div>
                 </div>
@@ -757,7 +757,7 @@ export function ResultsDashboard({
             </h3>
             <p className="text-sm text-slate-500">
               Hareket satırlarına tıklayarak görsel ve doğru form rehberini
-              açabilirsiniz. Enerji hesabı (yaklaşık):{" "}
+              açabilirsiniz. Enerji hesabı (tahmini / yaklaşık):{" "}
               <code className="text-xs bg-slate-100 px-1.5 py-0.5 rounded font-mono">
                 kcal ≈ MET × kilo (kg) × süre (saat)
               </code>

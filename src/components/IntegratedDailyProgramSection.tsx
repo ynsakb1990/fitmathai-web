@@ -89,6 +89,33 @@ export function IntegratedDailyProgramSection({
         </div>
       </div>
 
+      {/* Günlük Toplam vs Hedef & Atwater Makro Enerji Farkı */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+        <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 flex items-center justify-between gap-2">
+          <span className="text-slate-600">Hedef vs Öğün Toplamı</span>
+          <span className="font-mono font-bold text-slate-900">
+            {totals.calories} / {dailyTargetKcal} kcal (
+            {totals.calories - dailyTargetKcal > 0 ? "+" : ""}
+            {totals.calories - dailyTargetKcal} kcal · %
+            {dailyTargetKcal > 0
+              ? (
+                  ((totals.calories - dailyTargetKcal) / dailyTargetKcal) *
+                  100
+                ).toFixed(1)
+              : "0.0"}
+            )
+          </span>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 flex items-center justify-between gap-2">
+          <span className="text-slate-600">Atwater (4P+4K+9Y) Sağlaması</span>
+          <span className="font-mono font-bold text-slate-900">
+            {totals.atwaterCheckKcal} kcal (Fark:{" "}
+            {totals.roundingDiffKcal > 0 ? "+" : ""}
+            {totals.roundingDiffKcal} kcal)
+          </span>
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {entries.map((entry) => {
           const item = entry.item;

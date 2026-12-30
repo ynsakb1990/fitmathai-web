@@ -171,7 +171,7 @@ export function ClinicalComplianceSection({
           <div className="flex flex-wrap items-center gap-2.5 min-w-0">
             <ShieldCheck className="h-5 w-5 text-emerald-600 shrink-0" />
             <h3 className="text-base font-bold text-slate-900">
-              Klinik Tarif Uyum ve Güvenli İkame Analizi
+              Tarif Kısıt Kontrolü ve İkame Önerileri (Eğitsel)
             </h3>
             <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
               <span className="rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 px-2 py-0.5">

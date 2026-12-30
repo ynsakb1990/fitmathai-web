@@ -53,7 +53,7 @@ export function ClinicalSwapAccordion({ items, strictMode }: Props) {
       >
         <div className="min-w-0">
           <div className="text-sm font-semibold text-slate-900 truncate">
-            Klinik Tarif Uyum ve Güvenli İkame Analizi
+            Tarif Kısıt Kontrolü ve İkame Önerileri (Eğitsel)
           </div>
           <div className="text-xs text-slate-500 truncate">
             {items.length} tarif değerlendirildi (

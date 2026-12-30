@@ -1126,7 +1126,7 @@ export default function HomePage() {
               />
             </div>
 
-            {/* Varsayılan kapalı Klinik Tarif Uyum ve Güvenli İkame Analizi */}
+            {/* Varsayılan kapalı Eğitsel Tarif Kısıt Kontrolü ve İkame Önerileri */}
             <ClinicalSwapAccordion
               key={profileSignature}
               items={clinicalSwapItems}
@@ -1279,7 +1279,7 @@ export default function HomePage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-slate-100 text-xs text-slate-500">
                 <span className="inline-flex items-center gap-1.5 text-emerald-700 font-medium">
                   <ShieldCheck className="h-4 w-4" />
-                  Kısıtlarınıza Uygun · Öğün Sapması: %
+                  Seçili Filtreye Uygun (Eğitsel) · Öğün Sapması: %
                   {selectedMeal.calorieDeviationPct}
                 </span>
                 <button
