@@ -13,6 +13,10 @@ import {
 } from "@/types";
 import { ExerciseMotionLab } from "@/components/ExerciseMotionLab";
 import {
+  MathDeviationAccordion,
+  type DeviationRow,
+} from "@/components/MathDeviationAccordion";
+import {
   Activity,
   ChevronDown,
   ChevronUp,
@@ -26,7 +30,6 @@ import {
   Scale,
   ShieldCheck,
   ShieldX,
-  Sigma,
   Utensils,
   ZoomIn,
 } from "lucide-react";
@@ -66,8 +69,6 @@ export function ResultsDashboard({
   onSelectMeal,
   onSelectExercise,
 }: ResultsDashboardProps) {
-  const [showDeviationDetails, setShowDeviationDetails] = useState(false);
-  const [showFormulas, setShowFormulas] = useState(false);
   const [showExcluded, setShowExcluded] = useState(false);
   const [openMeals, setOpenMeals] = useState<Record<string, boolean>>({});
   const [openExercises, setOpenExercises] = useState<Record<string, boolean>>({});
@@ -75,8 +76,6 @@ export function ResultsDashboard({
 
   // Kişi/profil imzası değiştiğinde tüm açık akordeon ve geçici durumları sıfırla
   useEffect(() => {
-    setShowDeviationDetails(false);
-    setShowFormulas(false);
     setOpenMeals({});
     setOpenExercises({});
     setPausedExercises({});
@@ -133,19 +132,33 @@ export function ResultsDashboard({
 
   const { deviation } = scalingResult;
 
-  const accuracyBadgeStyle = {
-    mukemmel: "bg-emerald-100 text-emerald-800 border-emerald-300",
-    iyi: "bg-sky-100 text-sky-800 border-sky-300",
-    kabul: "bg-amber-100 text-amber-800 border-amber-300",
-    dikkat: "bg-rose-100 text-rose-800 border-rose-300",
-  }[deviation.accuracyLevel];
-
   const shortAccuracyLabel = {
     mukemmel: "Mükemmel Uyum",
     iyi: "İyi Uyum",
     kabul: "Kabul Edilebilir",
     dikkat: "Yüksek Sapma",
   }[deviation.accuracyLevel];
+
+  const deviationRows: DeviationRow[] = [
+    { name: "Günlük Kalori", unit: "kcal", row: deviation.calories },
+    { name: "Protein", unit: "g", row: deviation.protein },
+    { name: "Karbonhidrat", unit: "g", row: deviation.carbs },
+    { name: "Yağ", unit: "g", row: deviation.fat },
+  ].map(({ name, unit, row }) => ({
+    metric: name,
+    target: `${row.target} ${unit}`,
+    actual: `${row.actual} ${unit}`,
+    diff: `${row.diff > 0 ? `+${row.diff}` : row.diff} ${unit}`,
+    deviationPct: `%${row.pct}`,
+    tone: row.pct > 5 ? "warn" : "good",
+  }));
+
+  const formulaSummaryText = [
+    "Sapma (%) = (|Gerçek − Hedef| / Hedef) × 100",
+    ...mathPlan.formulaSteps.map(
+      (step) => `${step.title}: ${step.formula} = ${step.substitution} → ${step.result}`
+    ),
+  ].join("  |  ");
 
   return (
     <div className="space-y-8">
@@ -306,155 +319,14 @@ export function ResultsDashboard({
       </div>
 
       {/* ÖZEL KUTU: MATEMATİK SAPMA % (Varsayılan Kapalı Akordeon) */}
-      <section className="rounded-2xl border-2 border-emerald-500 bg-gradient-to-br from-emerald-50 via-white to-sky-50 shadow-sm overflow-hidden print-break-inside-avoid">
-        <button
-          type="button"
-          onClick={() => setShowDeviationDetails((v) => !v)}
-          aria-expanded={showDeviationDetails}
-          aria-controls="deviation-details-panel"
-          className="w-full px-3 py-2.5 sm:px-5 sm:py-3.5 flex items-center justify-between gap-1.5 sm:gap-2 text-left hover:bg-emerald-50/60 transition focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-inset"
-        >
-          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
-            <div className="hidden sm:flex p-1.5 rounded-lg bg-emerald-600 text-white shrink-0">
-              <Sigma className="h-4 w-4" />
-            </div>
-            <h3 className="text-[12px] sm:text-base font-bold text-slate-900 whitespace-nowrap shrink-0">
-              Matematik Sapma %
-            </h3>
-            <span
-              className={`inline-flex items-center rounded-full border px-1.5 sm:px-2.5 py-0.5 text-[10px] sm:text-xs font-semibold whitespace-nowrap truncate min-w-0 ${accuracyBadgeStyle}`}
-              title={`%${deviation.overallPct} · ${deviation.accuracyLabel}`}
-            >
-              %{deviation.overallPct} · {shortAccuracyLabel}
-            </span>
-          </div>
-
-          <span className="no-print inline-flex items-center gap-0.5 sm:gap-1 rounded-lg border border-emerald-300 bg-white/90 px-1.5 py-1 sm:px-2.5 text-[10px] sm:text-xs font-semibold text-emerald-800 whitespace-nowrap shrink-0">
-            <span>{showDeviationDetails ? "Detayı Kapat" : "Detayı Aç"}</span>
-            {showDeviationDetails ? (
-              <ChevronUp className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
-            ) : (
-              <ChevronDown className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
-            )}
-          </span>
-        </button>
-
-        <div
-          id="deviation-details-panel"
-          className={
-            showDeviationDetails
-              ? "block border-t border-emerald-200/70 px-4 pb-5 pt-4 sm:px-6"
-              : "hidden print:block border-t border-emerald-200/70 px-4 pb-5 pt-4 sm:px-6"
-          }
-        >
-          <p className="text-xs sm:text-sm text-slate-600 mb-4 leading-relaxed">
-            Hedeflenen besin değerleri ile mutfak hassasiyetine (1g/5g)
-            yuvarlanmış gerçek tarif toplamları arasındaki bağıl hata oranı:
-            <code className="ml-1.5 inline-block text-[11px] sm:text-xs bg-white px-2 py-0.5 rounded border border-emerald-200 font-mono">
-              |Gerçek - Hedef| ÷ Hedef × 100
-            </code>
-          </p>
-
-          {/* Sapma Karşılaştırma Tablosu */}
-          <div className="overflow-x-auto -mx-1 px-1">
-            <table className="w-full min-w-[440px] text-xs sm:text-sm text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 text-slate-600">
-                  <th className="py-2 pr-3 font-semibold">Metrik</th>
-                  <th className="py-2 px-2.5 font-semibold">Hedef</th>
-                  <th className="py-2 px-2.5 font-semibold">
-                    Gerçek (Yuvarlanmış)
-                  </th>
-                  <th className="py-2 px-2.5 font-semibold">Fark</th>
-                  <th className="py-2 pl-2.5 font-semibold text-right">
-                    Sapma %
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {[
-                  { name: "Günlük Kalori", unit: "kcal", row: deviation.calories },
-                  { name: "Protein", unit: "g", row: deviation.protein },
-                  { name: "Karbonhidrat", unit: "g", row: deviation.carbs },
-                  { name: "Yağ", unit: "g", row: deviation.fat },
-                ].map(({ name, unit, row }) => (
-                  <tr key={name}>
-                    <td className="py-2 pr-3 font-medium text-slate-900 whitespace-nowrap">
-                      {name}
-                    </td>
-                    <td className="py-2 px-2.5 text-slate-700 whitespace-nowrap">
-                      {row.target} {unit}
-                    </td>
-                    <td className="py-2 px-2.5 font-semibold text-slate-900 whitespace-nowrap">
-                      {row.actual} {unit}
-                    </td>
-                    <td
-                      className={`py-2 px-2.5 font-medium whitespace-nowrap ${
-                        row.diff > 0
-                          ? "text-amber-700"
-                          : row.diff < 0
-                          ? "text-sky-700"
-                          : "text-emerald-700"
-                      }`}
-                    >
-                      {row.diff > 0 ? `+${row.diff}` : row.diff} {unit}
-                    </td>
-                    <td className="py-2 pl-2.5 text-right whitespace-nowrap">
-                      <span
-                        className={`inline-block rounded-lg px-2 py-0.5 font-bold ${
-                          row.pct <= 5
-                            ? "bg-emerald-100 text-emerald-800"
-                            : row.pct <= 12
-                            ? "bg-amber-100 text-amber-800"
-                            : "bg-rose-100 text-rose-800"
-                        }`}
-                      >
-                        %{row.pct}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Adım Adım Matematik Formülleri */}
-          <div className="mt-4 pt-3 border-t border-emerald-200/70">
-            <button
-              type="button"
-              onClick={() => setShowFormulas((v) => !v)}
-              className="no-print flex items-center gap-2 text-xs sm:text-sm font-semibold text-emerald-800 hover:text-emerald-900"
-            >
-              {showFormulas ? (
-                <ChevronUp className="h-4 w-4 shrink-0" />
-              ) : (
-                <ChevronDown className="h-4 w-4 shrink-0" />
-              )}
-              Kullanılan Matematiksel Formülleri {showFormulas ? "Gizle" : "Göster"}
-            </button>
-
-            {showFormulas && (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 mt-3">
-                {mathPlan.formulaSteps.map((step) => (
-                  <div
-                    key={step.title}
-                    className="bg-white rounded-xl border border-slate-200 p-3.5 text-xs space-y-1 min-w-0 break-words"
-                  >
-                    <div className="font-bold text-slate-800">{step.title}</div>
-                    <div className="font-mono text-slate-600">{step.formula}</div>
-                    <div className="font-mono text-emerald-700">
-                      = {step.substitution}
-                    </div>
-                    <div className="font-bold text-slate-900 pt-1">
-                      Sonuç: {step.result}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      </section>
+      <MathDeviationAccordion
+        key={profileSignature}
+        overallPct={deviation.overallPct}
+        statusLabel={shortAccuracyLabel}
+        rows={deviationRows}
+        formulaText={formulaSummaryText}
+        defaultOpen={false}
+      />
 
       {/* Günlük Diyet Programı & Ölçeklenmiş Tarifler */}
       <section className="space-y-4">
