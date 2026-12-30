@@ -13,6 +13,7 @@ import {
   filterRecipesForEngine,
   REQUIRED_MEAL_SLOTS,
   UNIQUE_WEEKDAYS,
+  validateNutrition,
   validateProfile,
 } from "../src/engine/nutritionEngine.ts";
 
@@ -253,6 +254,31 @@ test("15. Dashboard veri tutarlılığı (tek günlük plan kaynağı)", () => {
   assert.ok(pageSrc.includes("unifiedTotals={fiveMealProgram.totals}"));
   assert.ok(pageSrc.includes("hideLegacyMeals={true}"));
   assert.equal(pageSrc.includes("<ScaledDietSection"), false);
+});
+
+// 16. validateNutrition doğrulama kapısı testi
+test("16. validateNutrition kapısı (5 öğün + ±10 kcal Atwater toleransı)", () => {
+  const validMeals = [
+    { calories: 400, protein: 25, carbs: 45, fat: 13.3 },
+    { calories: 200, protein: 10, carbs: 25, fat: 6.7 },
+    { calories: 600, protein: 40, carbs: 65, fat: 20 },
+    { calories: 200, protein: 10, carbs: 25, fat: 6.7 },
+    { calories: 500, protein: 35, carbs: 55, fat: 15.6 },
+  ];
+  const ok = validateNutrition(validMeals, 1900);
+  assert.equal(ok.validMealCount, true);
+  assert.equal(ok.valid, true);
+
+  const wrongCount = validateNutrition(validMeals.slice(0, 4), 1900);
+  assert.equal(wrongCount.validMealCount, false);
+  assert.equal(wrongCount.valid, false);
+
+  const badEnergy = validateNutrition(
+    [{ ...validMeals[0], calories: 540 }, ...validMeals.slice(1)],
+    1900
+  );
+  assert.equal(badEnergy.validMealCount, true);
+  assert.equal(badEnergy.valid, false);
 });
 
 console.log(`=== SONUÇ: ${passed} BAŞARILI / ${failed} BAŞARISIZ ===`);

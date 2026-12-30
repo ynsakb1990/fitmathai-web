@@ -412,3 +412,47 @@ export function buildWeeklyDailyPlans(params: {
 
   return { days, weeklyTotals };
 }
+
+export type Nutrition = {
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+};
+
+export function validateNutrition(
+  meals: Nutrition[],
+  targetCalories: number
+) {
+  const totals = meals.reduce(
+    (sum, meal) => ({
+      calories: sum.calories + meal.calories,
+      protein: sum.protein + meal.protein,
+      carbs: sum.carbs + meal.carbs,
+      fat: sum.fat + meal.fat,
+    }),
+    {
+      calories: 0,
+      protein: 0,
+      carbs: 0,
+      fat: 0,
+    }
+  );
+
+  const macroCalories =
+    totals.protein * 4 +
+    totals.carbs * 4 +
+    totals.fat * 9;
+
+  return {
+    mealCalories: Number(totals.calories.toFixed(1)),
+    macroCalories: Number(macroCalories.toFixed(1)),
+    targetCalories,
+    mealDifference: Number((totals.calories - targetCalories).toFixed(1)),
+    macroDifference: Number((macroCalories - totals.calories).toFixed(1)),
+    validMealCount: meals.length === 5,
+    valid:
+      meals.length === 5 &&
+      Math.abs(macroCalories - totals.calories) <= 10,
+  };
+}

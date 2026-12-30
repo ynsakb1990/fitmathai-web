@@ -15,6 +15,7 @@ import type {
   IntegratedFilterAudit,
   IntegratedMealSlotEntry,
 } from "@/lib/recipeScaler";
+import { validateNutrition } from "@/engine/nutritionEngine";
 import { RecipeCard } from "@/components/RecipeCard";
 import type { RecipeItem } from "@/data/recipes";
 
@@ -60,6 +61,15 @@ export function IntegratedDailyProgramSection({
 }: IntegratedDailyProgramProps) {
   const [openInstructions, setOpenInstructions] = useState<Record<string, boolean>>({});
   const [showExcluded, setShowExcluded] = useState(false);
+  const validation = validateNutrition(
+    entries.map((e) => ({
+      calories: e.item.scaledCaloriesKcal,
+      protein: e.item.scaledProteinG,
+      carbs: e.item.scaledCarbsG,
+      fat: e.item.scaledFatG,
+    })),
+    dailyTargetKcal
+  );
   const currentDayInfo =
     WEEK_DAYS[((activeDayIndex - 1) % 7 + 7) % 7] ?? WEEK_DAYS[0];
 
@@ -157,9 +167,16 @@ export function IntegratedDailyProgramSection({
         <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 flex items-center justify-between gap-2">
           <span className="text-slate-600">Atwater (4P+4K+9Y) Sağlaması</span>
           <span className="font-mono font-bold text-slate-900">
-            {totals.atwaterCheckKcal} kcal (Fark:{" "}
-            {totals.roundingDiffKcal > 0 ? "+" : ""}
-            {totals.roundingDiffKcal} kcal)
+            {validation.macroCalories} kcal (Fark:{" "}
+            {validation.macroDifference > 0 ? "+" : ""}
+            {validation.macroDifference} kcal) ·{" "}
+            <span
+              className={
+                validation.valid ? "text-emerald-700" : "text-rose-700"
+              }
+            >
+              {validation.valid ? "Doğrulandı" : "Doğrulama Hatası"}
+            </span>
           </span>
         </div>
       </div>
