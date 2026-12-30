@@ -1,0 +1,114 @@
+export type GenderInput = "Erkek" | "Kadın" | "male" | "female";
+export type GoalInput =
+  | "Kilo Verme"
+  | "Form Koruma"
+  | "Kas Kazanma"
+  | "lose"
+  | "maintain"
+  | "gain";
+
+export interface NutritionProfileInput {
+  age: number;
+  weight: number; // kg
+  height: number; // cm
+  gender: GenderInput;
+  activity: number; // örn. 1.2, 1.375, 1.55, 1.725
+  goal: GoalInput;
+}
+
+export type NutritionCalculationResult =
+  | {
+      status: "expert_required";
+      message: string;
+      bmr?: undefined;
+      tdee?: undefined;
+      targetCalories?: undefined;
+      adjustment?: undefined;
+      safetyFloorApplied?: boolean;
+    }
+  | {
+      status: "success";
+      bmr: number;
+      tdee: number;
+      targetCalories: number;
+      adjustment: number;
+      safetyFloorApplied: boolean;
+      message?: string;
+    };
+
+const GOAL_ADJUSTMENTS: Record<"lose" | "maintain" | "gain", number> = {
+  lose: -400,
+  maintain: 0,
+  gain: 300,
+};
+
+function normalizeGender(gender: GenderInput): "male" | "female" {
+  if (gender === "Erkek" || gender === "male") return "male";
+  if (gender === "Kadın" || gender === "female") return "female";
+  throw new Error("Geçersiz cinsiyet seçimi.");
+}
+
+function normalizeGoal(goal: GoalInput): "lose" | "maintain" | "gain" {
+  if (goal === "Kilo Verme" || goal === "lose") return "lose";
+  if (goal === "Form Koruma" || goal === "maintain") return "maintain";
+  if (goal === "Kas Kazanma" || goal === "gain") return "gain";
+  throw new Error("Geçersiz hedef seçimi.");
+}
+
+export function calculateNutrition(
+  profile: NutritionProfileInput
+): NutritionCalculationResult {
+  const { age, weight, height, gender, activity, goal } = profile;
+
+  if (
+    !Number.isFinite(age) ||
+    !Number.isFinite(weight) ||
+    !Number.isFinite(height) ||
+    !Number.isFinite(activity) ||
+    age <= 0 ||
+    weight <= 0 ||
+    height <= 0 ||
+    activity <= 0
+  ) {
+    throw new Error("Lütfen geçerli profil bilgileri girin.");
+  }
+
+  // Yetişkin denklemi 18 yaş altında kullanılmaz.
+  if (age < 18) {
+    return {
+      status: "expert_required",
+      message: "18 yaş altı kullanıcılar için kişisel kalori açığı oluşturulamaz.",
+      safetyFloorApplied: false,
+    };
+  }
+
+  const normalizedGender = normalizeGender(gender);
+  const normalizedGoal = normalizeGoal(goal);
+  const adjustment = GOAL_ADJUSTMENTS[normalizedGoal];
+
+  const bmr =
+    10 * weight +
+    6.25 * height -
+    5 * age +
+    (normalizedGender === "male" ? 5 : -161);
+
+  const tdee = bmr * activity;
+
+  // Güvenlik tabanı: kadın 1200 kcal, erkek 1500 kcal altında hedef üretme
+  const minSafeKcal = normalizedGender === "male" ? 1500 : 1200;
+  const rawTarget = tdee + adjustment;
+  const safetyFloorApplied = normalizedGoal === "lose" && rawTarget < minSafeKcal;
+  const targetCalories = safetyFloorApplied ? minSafeKcal : rawTarget;
+
+  return {
+    status: "success",
+    bmr: Math.round(bmr),
+    tdee: Math.round(tdee),
+    targetCalories: Math.round(targetCalories),
+    adjustment,
+    safetyFloorApplied,
+    message: safetyFloorApplied
+      ? `Güvenlik sınırı nedeniyle günlük hedef ${minSafeKcal} kcal tabanına sabitlendi.`
+      : undefined,
+  };
+}

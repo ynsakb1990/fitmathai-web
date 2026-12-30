@@ -1,3 +1,5 @@
+import { calculateNutrition } from "@/lib/calculateNutrition";
+
 export type Sex = "male" | "female";
 export type GoalType = "lose" | "maintain" | "gain";
 
@@ -46,13 +48,26 @@ export function calculateWeightGoalPlan(input: WeightGoalInput): WeightGoalPlan 
           ? "Fazla Kilolu"
           : "Obezite";
 
-  // Mifflin-St Jeor BMR
+  // BMR, TDEE, güvenlik tabanı ve 18 yaş kontrolü tek kaynak (calculateNutrition)
+  const nutritionResult = calculateNutrition({
+    age: input.age,
+    weight: input.weightKg,
+    height: input.heightCm,
+    gender: input.sex,
+    activity: input.activityMultiplier,
+    goal: input.goal,
+  });
+
   const sexOffset = input.sex === "male" ? 5 : -161;
-  const bmrKcal = Math.round(
+  const fallbackBmr = Math.round(
     10 * input.weightKg + 6.25 * input.heightCm - 5 * input.age + sexOffset
   );
-
-  const tdeeKcal = Math.round(bmrKcal * input.activityMultiplier);
+  const bmrKcal =
+    nutritionResult.status === "success" ? nutritionResult.bmr : fallbackBmr;
+  const tdeeKcal =
+    nutritionResult.status === "success"
+      ? nutritionResult.tdee
+      : Math.round(bmrKcal * input.activityMultiplier);
 
   // Sağlıklı VKİ (18.5 - 24.9) sınırları
   const minHealthyKg = Number((18.5 * heightM * heightM).toFixed(1));
@@ -71,30 +86,37 @@ export function calculateWeightGoalPlan(input: WeightGoalInput): WeightGoalPlan 
     Math.max(0, input.weightKg - recommendedTargetWeightKg).toFixed(1)
   );
 
-  // Günlük enerji açığı (kcal)
-  const defaultDeficit =
-    input.goal === "lose"
-      ? input.age < 18
-        ? 350 // ergen/öğrenci prototiplerinde daha temkinli açık
-        : 500
-      : 0;
-
-  const rawDeficit =
-    input.customDailyDeficitKcal !== undefined
-      ? input.customDailyDeficitKcal
-      : defaultDeficit;
-
-  // Güvenli taban kalori sınırı (ör. kadın 1200, erkek 1500 kcal altı uyarısı)
+  // Güvenli taban kalori sınırı (kadın 1200, erkek 1500 kcal)
   const minSafeKcal = input.sex === "male" ? 1500 : 1200;
-  const safeDailyTargetKcal = Math.max(minSafeKcal, tdeeKcal - rawDeficit);
-  const dailyDeficitKcal = Math.max(0, tdeeKcal - safeDailyTargetKcal);
 
-  const safetyWarning =
-    input.goal === "lose" && tdeeKcal - rawDeficit < minSafeKcal
-      ? `Günlük enerji hedefi güvenlik sınırının altına inmemesi için ${minSafeKcal} kcal tabanına sabitlendi.`
-      : input.goal === "lose" && weightToLoseKg === 0
-        ? "Mevcut kilonuz seçilen hedef/sağlıklı VKİ aralığında; kilo kaybı yerine form koruma önerilir."
-        : null;
+  let safeDailyTargetKcal = tdeeKcal;
+  let dailyDeficitKcal = 0;
+  let safetyWarning: string | null = null;
+
+  if (nutritionResult.status === "expert_required") {
+    // 18 yaş altında kesinlikle kalori açığı üretilmez
+    safeDailyTargetKcal = tdeeKcal;
+    dailyDeficitKcal = 0;
+    safetyWarning = nutritionResult.message;
+  } else if (input.customDailyDeficitKcal !== undefined) {
+    safeDailyTargetKcal = Math.max(
+      minSafeKcal,
+      tdeeKcal - input.customDailyDeficitKcal
+    );
+    dailyDeficitKcal = Math.max(0, tdeeKcal - safeDailyTargetKcal);
+    if (input.goal === "lose" && tdeeKcal - input.customDailyDeficitKcal < minSafeKcal) {
+      safetyWarning = `Günlük enerji hedefi güvenlik sınırının altına inmemesi için ${minSafeKcal} kcal tabanına sabitlendi.`;
+    }
+  } else {
+    safeDailyTargetKcal = nutritionResult.targetCalories;
+    dailyDeficitKcal = Math.max(0, tdeeKcal - safeDailyTargetKcal);
+    if (nutritionResult.safetyFloorApplied && nutritionResult.message) {
+      safetyWarning = nutritionResult.message;
+    } else if (input.goal === "lose" && weightToLoseKg === 0) {
+      safetyWarning =
+        "Mevcut kilonuz seçilen hedef/sağlıklı VKİ aralığında; kilo kaybı yerine form koruma önerilir.";
+    }
+  }
 
   // Süre hesabı: Δm * 7700 / günlük açık
   const totalKcalToBurn = weightToLoseKg * KCAL_PER_KG_BODY_MASS;

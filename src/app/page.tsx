@@ -35,6 +35,7 @@ import {
   ResultsDashboard,
   SelectedExerciseItem,
 } from "@/components/ResultsDashboard";
+import { calculateNutrition } from "@/lib/calculateNutrition";
 import { calculateMathPlan } from "@/lib/mathEngine";
 import { filterRecipesForUser } from "@/lib/filterEngine";
 import { scaleMealPlan } from "@/lib/scalingEngine";
@@ -278,6 +279,31 @@ export default function HomePage() {
   const resultsRef = useRef<HTMLDivElement>(null);
 
   const baseMathPlan = useMemo(() => calculateMathPlan(profile), [profile]);
+
+  const nutritionCheck = useMemo(
+    () =>
+      calculateNutrition({
+        age: profile.age,
+        weight: profile.weightKg,
+        height: profile.heightCm,
+        gender: profile.gender === "kadin" ? "Kadın" : "Erkek",
+        activity: baseMathPlan.activityMultiplier,
+        goal:
+          profile.goal === "kilo_verme"
+            ? "Kilo Verme"
+            : profile.goal === "kas_kazanma"
+              ? "Kas Kazanma"
+              : "Form Koruma",
+      }),
+    [
+      profile.age,
+      profile.weightKg,
+      profile.heightCm,
+      profile.gender,
+      profile.goal,
+      baseMathPlan.activityMultiplier,
+    ]
+  );
 
   // Tek birleştirilmiş effect: ilk açılışta localStorage doğrulama + profil değişiminde tam sıfırlama
   useEffect(() => {
@@ -829,6 +855,23 @@ export default function HomePage() {
           onChange={setProfile}
           onSubmit={handleCalculate}
         />
+
+        {/* 18 yaş altı uzman desteği uyarısı (calculateNutrition -> expert_required) */}
+        {nutritionCheck.status === "expert_required" && (
+          <div
+            role="alert"
+            className="rounded-2xl border-2 border-amber-400 bg-amber-50 px-5 py-4 text-sm text-amber-950 shadow-sm"
+          >
+            <div className="font-bold">
+              Uzman Desteği Gerekli (18 Yaş Altı Güvenlik Kuralı)
+            </div>
+            <p className="mt-1 text-amber-900">
+              {nutritionCheck.message} Büyüme-gelişme döneminde kişisel kalori
+              açığı yerine uzman hekim ve diyetisyen gözetiminde dengeli
+              beslenme önerilir.
+            </p>
+          </div>
+        )}
 
         {/* Sağlıklı Hedef Kilo ve Program Süresi (7700 kcal/kg modeli) */}
         <WeightGoalSummaryCard

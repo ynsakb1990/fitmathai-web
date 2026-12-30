@@ -1,3 +1,4 @@
+import { calculateNutrition } from "@/lib/calculateNutrition";
 import {
   ACTIVITY_OPTIONS,
   FormulaStep,
@@ -39,48 +40,74 @@ export function calculateMathPlan(
   const bmi = round1(profile.weightKg / (heightM * heightM));
   const bmiCategory = classifyBmi(bmi);
 
-  // 1) Bazal Metabolizma Hızı (BMH) - Mifflin-St Jeor
-  const genderConstant = profile.gender === "erkek" ? 5 : -161;
-  const rawBmr =
-    10 * profile.weightKg +
-    6.25 * profile.heightCm -
-    5 * profile.age +
-    genderConstant;
-  const bmr = Math.round(rawBmr);
-
-  // 2) Toplam Günlük Enerji Harcaması (TDEE)
+  // 1-3) BMR, TDEE, hedef kalori ve 18 yaş / güvenlik tabanı kontrolü (calculateNutrition)
   const activity =
     ACTIVITY_OPTIONS.find((opt) => opt.value === profile.activityLevel) ??
     ACTIVITY_OPTIONS[2];
   const activityMultiplier = activity.multiplier;
-  const tdee = Math.round(bmr * activityMultiplier);
 
-  // 3) Hedefe göre kalori ayarı
-  let goalAdjustment = 0;
-  if (profile.goal === "kilo_verme") goalAdjustment = -400;
-  else if (profile.goal === "kas_kazanma") goalAdjustment = 300;
+  const nutritionResult = calculateNutrition({
+    age: profile.age,
+    weight: profile.weightKg,
+    height: profile.heightCm,
+    gender: profile.gender === "erkek" ? "Erkek" : "Kadın",
+    activity: activityMultiplier,
+    goal:
+      profile.goal === "kilo_verme"
+        ? "Kilo Verme"
+        : profile.goal === "kas_kazanma"
+          ? "Kas Kazanma"
+          : "Form Koruma",
+  });
 
+  const genderConstant = profile.gender === "erkek" ? 5 : -161;
   const minSafeCalories = profile.gender === "erkek" ? 1500 : 1200;
-  let targetCalories = tdee + goalAdjustment;
+
+  let bmr: number;
+  let tdee: number;
+  let goalAdjustment: number;
+  let targetCalories: number;
   let safetyNote: string | null = null;
+
+  if (nutritionResult.status === "expert_required") {
+    // 18 yaş altında kalori açığı uygulanmaz; arayüzde uzman uyarısı gösterilir
+    bmr = Math.round(
+      10 * profile.weightKg +
+        6.25 * profile.heightCm -
+        5 * profile.age +
+        genderConstant
+    );
+    tdee = Math.round(bmr * activityMultiplier);
+    goalAdjustment = 0;
+    targetCalories = tdee;
+    safetyNote = nutritionResult.message;
+  } else {
+    bmr = nutritionResult.bmr;
+    tdee = nutritionResult.tdee;
+    goalAdjustment = nutritionResult.adjustment;
+    targetCalories = nutritionResult.targetCalories;
+    if (nutritionResult.safetyFloorApplied && nutritionResult.message) {
+      safetyNote = nutritionResult.message;
+    }
+  }
 
   if (typeof targetCaloriesOverride === "number" && Number.isFinite(targetCaloriesOverride)) {
     const roundedOverride = Math.round(targetCaloriesOverride);
-    if (roundedOverride < minSafeCalories) {
+    if (nutritionResult.status === "expert_required") {
+      targetCalories = tdee;
+      safetyNote = nutritionResult.message;
+    } else if (roundedOverride < minSafeCalories) {
       targetCalories = minSafeCalories;
       safetyNote = `Adaptif hedef güvenli alt sınır nedeniyle ${minSafeCalories} kcal olarak sabitlendi.`;
     } else {
       targetCalories = roundedOverride;
-      const diffFromBase = targetCalories - (tdee + goalAdjustment);
+      const diffFromBase = targetCalories - nutritionResult.targetCalories;
       if (diffFromBase !== 0) {
         safetyNote = `Adaptif günlük dengeleme aktif: Hedef ${targetCalories} kcal (temel hedeften ${
           diffFromBase > 0 ? `+${diffFromBase}` : diffFromBase
         } kcal).`;
       }
     }
-  } else if (targetCalories < minSafeCalories) {
-    safetyNote = `Güvenli alt sınır uygulandı: Hesaplanan ${targetCalories} kcal değeri ${minSafeCalories} kcal sınırına yükseltildi.`;
-    targetCalories = minSafeCalories;
   }
 
   // 4) Makro yüzdelerinin hedef ve hastalıklara göre belirlenmesi
