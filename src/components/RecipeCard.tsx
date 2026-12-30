@@ -31,7 +31,16 @@ export function RecipeCard({ recipe, compact = false, customImages }: Props) {
     image: recipe.image,
     customImages,
   });
-  const [imgSrc, setImgSrc] = useState(resolvedInitial || recipe.fallbackImage);
+  const fallbackCandidates = Array.from(
+    new Set([
+      ...(recipe.fallbackChain ?? []),
+      recipe.fallbackImage,
+      RECIPE_IMAGE_FALLBACK,
+      "/images/recipes/fallback.jpg",
+    ])
+  ).filter(Boolean);
+
+  const [imgSrc, setImgSrc] = useState(resolvedInitial || fallbackCandidates[0]);
 
   useEffect(() => {
     setSheetFailed(false);
@@ -41,7 +50,7 @@ export function RecipeCard({ recipe, compact = false, customImages }: Props) {
         mealType: recipe.mealType,
         image: recipe.image,
         customImages,
-      }) || recipe.fallbackImage
+      }) || fallbackCandidates[0]
     );
   }, [
     recipe.id,
@@ -50,6 +59,15 @@ export function RecipeCard({ recipe, compact = false, customImages }: Props) {
     recipe.fallbackImage,
     customImages,
   ]);
+
+  const handleImgError = () => {
+    const idx = fallbackCandidates.indexOf(imgSrc);
+    if (idx === -1) {
+      setImgSrc(fallbackCandidates[0]);
+    } else if (idx < fallbackCandidates.length - 1) {
+      setImgSrc(fallbackCandidates[idx + 1]);
+    }
+  };
 
   return (
     <article className="flex gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm hover:border-emerald-300 transition">
@@ -80,15 +98,7 @@ export function RecipeCard({ recipe, compact = false, customImages }: Props) {
             src={imgSrc}
             alt={recipe.title}
             loading="lazy"
-            onError={() => {
-              if (imgSrc !== recipe.fallbackImage) {
-                setImgSrc(recipe.fallbackImage);
-              } else if (imgSrc !== RECIPE_IMAGE_FALLBACK) {
-                setImgSrc(RECIPE_IMAGE_FALLBACK);
-              } else if (imgSrc !== "/images/recipes/fallback.jpg") {
-                setImgSrc("/images/recipes/fallback.jpg");
-              }
-            }}
+            onError={handleImgError}
             className="h-full w-full object-cover"
           />
         )}

@@ -35,7 +35,16 @@ export interface RecipeItem {
   fallbackImage: string;
   /** Opsiyonel 5x5 katalog sayfası kırpma koordinatları */
   catalogSheet?: CatalogSheetCrop;
+  /** onError durumunda sırayla denenecek yedek görsel zinciri */
+  fallbackChain?: string[];
 }
+
+const SNACK_FALLBACK_CHAIN: string[] = [
+  "/images/recipes/ara-elma-badem.jpg",
+  "/images/recipes/ara-kavrulmus-nohut-meyve.jpg",
+  "/images/recipes/ara-kefir-muz-chia.jpg",
+  "/images/recipes/fallback.jpg",
+];
 
 const CATALOG_SHEET_RULES: {
   prefix: string;
@@ -58,6 +67,22 @@ const CATALOG_SHEET_RULES: {
     startNo: 26,
     endNo: 50,
     src: "/images/recipes/catalog/d1dbdf-7-new_version.jpg",
+    cols: 5,
+    rows: 5,
+  },
+  {
+    prefix: "ara",
+    startNo: 1,
+    endNo: 25,
+    src: "/images/recipes/ara-ogun-01-25.jpg",
+    cols: 5,
+    rows: 5,
+  },
+  {
+    prefix: "ara",
+    startNo: 26,
+    endNo: 50,
+    src: "/images/recipes/ara-ogun-26-50.jpg",
     cols: 5,
     rows: 5,
   },
@@ -348,8 +373,12 @@ function parseRawSection(
         allergens: detectAllergens(fullText),
         chronicRestrictions: detectChronicFlags(fullText),
         image,
-        fallbackImage: RECIPE_IMAGE_FALLBACK || MEAL_FALLBACKS[mealType],
+        fallbackImage:
+          mealType === "Ara Öğün"
+            ? SNACK_FALLBACK_CHAIN[0]
+            : RECIPE_IMAGE_FALLBACK || MEAL_FALLBACKS[mealType],
         catalogSheet: resolveCatalogSheet(prefix, no),
+        fallbackChain: mealType === "Ara Öğün" ? SNACK_FALLBACK_CHAIN : undefined,
       };
     });
 }

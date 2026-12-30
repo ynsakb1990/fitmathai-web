@@ -23,11 +23,17 @@ function main() {
   const fallbackFile =
     allFiles.find((name) => /^fallback\./i.test(name)) ?? "fallback.jpg";
 
-  const imageFiles = allFiles.filter((name) => !/^fallback\./i.test(name));
+  const imageFiles = allFiles.filter(
+    (name) => !/^fallback\./i.test(name) && !/^ara-ogun-\d+-\d+\./i.test(name)
+  );
+  const rootSheetFiles = allFiles.filter((name) =>
+    /^ara-ogun-\d+-\d+\./i.test(name)
+  );
 
   // Hem public/images/recipes hem public/images/recipes/catalog içindeki katalog dosyalarını algıla
   const availableCatalogSheets = [
     ...catalogFiles.map((name) => `/images/recipes/catalog/${name}`),
+    ...rootSheetFiles.map((name) => `/images/recipes/${name}`),
     ...imageFiles.map((name) => `/images/recipes/${name}`),
   ];
 
