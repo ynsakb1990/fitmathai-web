@@ -84,18 +84,24 @@ interface TrackerStoragePayload {
 }
 
 function buildTrackerProfileKey(profile: UserProfile): string {
-  const allergies = [...profile.allergies].sort().join(",");
-  const diseases = [...profile.diseases].sort().join(",");
-  return [
-    profile.gender,
-    profile.age,
-    profile.heightCm,
-    profile.weightKg,
-    profile.activityLevel,
-    profile.goal,
-    allergies,
-    diseases,
-  ].join("|");
+  const activityMultiplier =
+    ACTIVITY_OPTIONS.find((opt) => opt.value === profile.activityLevel)
+      ?.multiplier ?? 1.55;
+  return JSON.stringify({
+    sex: profile.gender === "kadin" ? "female" : "male",
+    age: profile.age,
+    heightCm: profile.heightCm,
+    weightKg: profile.weightKg,
+    activityMultiplier,
+    goal:
+      profile.goal === "kilo_verme"
+        ? "lose"
+        : profile.goal === "kas_kazanma"
+          ? "gain"
+          : "maintain",
+    allergies: [...profile.allergies].sort(),
+    conditions: [...profile.diseases].sort(),
+  });
 }
 
 function getTodayISO(): string {
@@ -253,10 +259,6 @@ export default function HomePage() {
     swapFocus: string;
   } | null>(null);
   const profileKey = useMemo(() => buildTrackerProfileKey(profile), [profile]);
-  const initialProfileKey = useMemo(
-    () => buildTrackerProfileKey(INITIAL_PROFILE),
-    []
-  );
   const [trackerRows, setTrackerRows] = useState<DailyChecklistRow[]>(() => [
     createInitialDayOneRow(
       calculateMathPlan(INITIAL_PROFILE).targetCalories,
@@ -264,7 +266,7 @@ export default function HomePage() {
     ),
   ]);
   const [trackerHydrated, setTrackerHydrated] = useState(false);
-  const lastAppliedProfileKeyRef = useRef<string | null>(null);
+  const prevProfileKeyRef = useRef<string | null>(null);
   const [selectedMeal, setSelectedMeal] = useState<ScaledMeal | null>(null);
   const [selectedExercise, setSelectedExercise] =
     useState<SelectedExerciseItem | null>(null);
@@ -273,83 +275,79 @@ export default function HomePage() {
   const [strictMode, setStrictMode] = useState(false);
   const resultsRef = useRef<HTMLDivElement>(null);
 
-  // İlk açılışta localStorage'dan { profileKey, rows } oku; anahtar uyuşmazsa bugünün Gün 1 satırına sıfırla
-  useEffect(() => {
-    const today = getTodayISO();
-    const freshTarget = calculateMathPlan(INITIAL_PROFILE).targetCalories;
-    const freshRows = [createInitialDayOneRow(freshTarget, today)];
-
-    try {
-      const raw = window.localStorage.getItem(TRACKER_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<TrackerStoragePayload>;
-        if (
-          parsed &&
-          !Array.isArray(parsed) &&
-          parsed.profileKey === initialProfileKey &&
-          Array.isArray(parsed.rows) &&
-          parsed.rows.length > 0
-        ) {
-          const startDate =
-            parsed.rows[0]?.dateISO &&
-            /^\d{4}-\d{2}-\d{2}$/.test(parsed.rows[0].dateISO)
-              ? parsed.rows[0].dateISO
-              : today;
-          const normalized = normalizeSequentialDates(parsed.rows, startDate);
-          setTrackerRows(normalized);
-          lastAppliedProfileKeyRef.current = initialProfileKey;
-          setTrackerHydrated(true);
-          return;
-        }
-      }
-      setTrackerRows(freshRows);
-      setAdaptedOverride(null);
-      window.localStorage.setItem(
-        TRACKER_STORAGE_KEY,
-        JSON.stringify({ profileKey: initialProfileKey, rows: freshRows })
-      );
-      lastAppliedProfileKeyRef.current = initialProfileKey;
-    } catch {
-      setTrackerRows(freshRows);
-      setAdaptedOverride(null);
-      lastAppliedProfileKeyRef.current = initialProfileKey;
-    } finally {
-      setTrackerHydrated(true);
-    }
-  }, [initialProfileKey]);
-
   const baseMathPlan = useMemo(() => calculateMathPlan(profile), [profile]);
 
-  // profileKey değiştiğinde tüm takip tablosunu ve adaptif override'ı anında sıfırla
+  // Tek birleştirilmiş effect: ilk açılışta localStorage doğrulama + profil değişiminde tam sıfırlama
   useEffect(() => {
-    if (!trackerHydrated) return;
-    if (lastAppliedProfileKeyRef.current === profileKey) return;
+    const todayISO = getTodayISO();
 
-    const today = getTodayISO();
-    const freshRows = [
-      createInitialDayOneRow(baseMathPlan.targetCalories, today),
-    ];
-    lastAppliedProfileKeyRef.current = profileKey;
-    setTrackerRows(freshRows);
-    setAdaptedOverride(null);
-    setPlanVariant(0);
-    setSelectedDayIndex(0);
-    setSelectedMeal(null);
-    setSelectedExercise(null);
-    setModalPaused(false);
+    if (prevProfileKeyRef.current === null) {
+      prevProfileKeyRef.current = profileKey;
+      try {
+        const raw = window.localStorage.getItem(TRACKER_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as Partial<TrackerStoragePayload>;
+          if (
+            parsed &&
+            !Array.isArray(parsed) &&
+            parsed.profileKey === profileKey &&
+            Array.isArray(parsed.rows) &&
+            parsed.rows.length > 0
+          ) {
+            const startDate =
+              parsed.rows[0]?.dateISO &&
+              /^\d{4}-\d{2}-\d{2}$/.test(parsed.rows[0].dateISO)
+                ? parsed.rows[0].dateISO
+                : todayISO;
+            setTrackerRows(normalizeSequentialDates(parsed.rows, startDate));
+            setTrackerHydrated(true);
+            return;
+          }
+        }
+      } catch {
+        // bozuk storage verisini yok say
+      }
 
-    try {
-      const payload: TrackerStoragePayload = { profileKey, rows: freshRows };
-      window.localStorage.setItem(TRACKER_STORAGE_KEY, JSON.stringify(payload));
-    } catch {
-      // Depolama kotası/erişim hatalarını sessizce yut
+      const freshRow = createInitialDayOneRow(baseMathPlan.targetCalories, todayISO);
+      setTrackerRows([freshRow]);
+      setAdaptedOverride(null);
+      try {
+        window.localStorage.setItem(
+          TRACKER_STORAGE_KEY,
+          JSON.stringify({ profileKey, rows: [freshRow] })
+        );
+      } catch {
+        // storage kotası doluysa atla
+      }
+      setTrackerHydrated(true);
+      return;
     }
-  }, [profileKey, trackerHydrated, baseMathPlan.targetCalories]);
+
+    if (prevProfileKeyRef.current !== profileKey) {
+      prevProfileKeyRef.current = profileKey;
+      const freshRow = createInitialDayOneRow(baseMathPlan.targetCalories, todayISO);
+      setTrackerRows([freshRow]);
+      setAdaptedOverride(null);
+      setPlanVariant(0);
+      setSelectedDayIndex(0);
+      setSelectedMeal(null);
+      setSelectedExercise(null);
+      setModalPaused(false);
+      try {
+        window.localStorage.setItem(
+          TRACKER_STORAGE_KEY,
+          JSON.stringify({ profileKey, rows: [freshRow] })
+        );
+      } catch {
+        // storage kotası doluysa atla
+      }
+    }
+  }, [profileKey, baseMathPlan.targetCalories]);
 
   // Herhangi bir satır değişiminde localStorage'ı { profileKey, rows } formatında güncelle
   useEffect(() => {
     if (!trackerHydrated) return;
-    if (lastAppliedProfileKeyRef.current !== profileKey) return;
+    if (prevProfileKeyRef.current !== profileKey) return;
     try {
       const payload: TrackerStoragePayload = { profileKey, rows: trackerRows };
       window.localStorage.setItem(TRACKER_STORAGE_KEY, JSON.stringify(payload));
