@@ -3,18 +3,33 @@
 import React, { useEffect, useState } from "react";
 import type { RecipeItem } from "@/data/recipes200";
 import { RECIPE_IMAGE_FALLBACK } from "@/data/recipeImageManifest";
+import { getRecipeDisplayImage } from "@/lib/recipeImage";
 
 interface Props {
   recipe: RecipeItem;
   compact?: boolean;
+  customImages?: Record<string, string>;
 }
 
-export function RecipeCard({ recipe, compact = false }: Props) {
-  const [imgSrc, setImgSrc] = useState(recipe.image || recipe.fallbackImage);
+export function RecipeCard({ recipe, compact = false, customImages }: Props) {
+  const resolvedInitial = getRecipeDisplayImage({
+    id: recipe.id,
+    mealType: recipe.mealType,
+    image: recipe.image,
+    customImages,
+  });
+  const [imgSrc, setImgSrc] = useState(resolvedInitial || recipe.fallbackImage);
 
   useEffect(() => {
-    setImgSrc(recipe.image || recipe.fallbackImage);
-  }, [recipe.image, recipe.fallbackImage]);
+    setImgSrc(
+      getRecipeDisplayImage({
+        id: recipe.id,
+        mealType: recipe.mealType,
+        image: recipe.image,
+        customImages,
+      }) || recipe.fallbackImage
+    );
+  }, [recipe.id, recipe.mealType, recipe.image, recipe.fallbackImage, customImages]);
 
   return (
     <article className="flex gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm hover:border-emerald-300 transition">
