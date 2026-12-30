@@ -50,6 +50,8 @@ interface ResultsDashboardProps {
   fallbackImageUrl: string;
   fallbackExerciseImageUrl: string;
   planVariant?: number;
+  hideLegacyMeals?: boolean;
+  unifiedTotals?: { calories: number; protein: number; carbs: number; fat: number; roundingDiffKcal: number };
   onRefreshPlan?: () => void;
   onSelectMeal?: (meal: ScaledMeal) => void;
   onSelectExercise?: (item: SelectedExerciseItem) => void;
@@ -65,6 +67,8 @@ export function ResultsDashboard({
   fallbackImageUrl,
   fallbackExerciseImageUrl,
   planVariant = 0,
+  hideLegacyMeals = false,
+  unifiedTotals,
   onRefreshPlan,
   onSelectMeal,
   onSelectExercise,
@@ -139,22 +143,80 @@ export function ResultsDashboard({
     dikkat: "Yüksek Sapma",
   }[deviation.accuracyLevel];
 
+  const effectiveTotals = unifiedTotals ?? {
+    calories: scalingResult.totals.calories,
+    protein: scalingResult.totals.protein,
+    carbs: scalingResult.totals.carbs,
+    fat: scalingResult.totals.fat,
+    roundingDiffKcal: mathPlan.macroRoundingDiffKcal,
+  };
+
+  const makeDevRow = (
+    name: string,
+    unit: string,
+    target: number,
+    actual: number
+  ): DeviationRow => {
+    const diff = Number((actual - target).toFixed(1));
+    const pct = target > 0 ? Number(((Math.abs(actual - target) / target) * 100).toFixed(1)) : 0;
+    return {
+      metric: name,
+      target: `${target} ${unit}`,
+      actual: `${actual} ${unit}`,
+      diff: `${diff > 0 ? `+${diff}` : diff} ${unit}`,
+      deviationPct: `%${pct}`,
+      tone: pct > 5 ? "warn" : "good",
+    };
+  };
+
   const deviationRows: DeviationRow[] = [
-    { name: "Günlük Kalori", unit: "kcal", row: deviation.calories },
-    { name: "Protein", unit: "g", row: deviation.protein },
-    { name: "Karbonhidrat", unit: "g", row: deviation.carbs },
-    { name: "Yağ", unit: "g", row: deviation.fat },
-  ].map(({ name, unit, row }) => ({
-    metric: name,
-    target: `${row.target} ${unit}`,
-    actual: `${row.actual} ${unit}`,
-    diff: `${row.diff > 0 ? `+${row.diff}` : row.diff} ${unit}`,
-    deviationPct: `%${row.pct}`,
-    tone: row.pct > 5 ? "warn" : "good",
-  }));
+    makeDevRow("Günlük Kalori", "kcal", mathPlan.targetMacros.calories, effectiveTotals.calories),
+    makeDevRow("Protein", "g", mathPlan.targetMacros.protein, effectiveTotals.protein),
+    makeDevRow("Karbonhidrat", "g", mathPlan.targetMacros.carbs, effectiveTotals.carbs),
+    makeDevRow("Yağ", "g", mathPlan.targetMacros.fat, effectiveTotals.fat),
+  ];
+
+  const calPct =
+    mathPlan.targetMacros.calories > 0
+      ? (Math.abs(effectiveTotals.calories - mathPlan.targetMacros.calories) /
+          mathPlan.targetMacros.calories) *
+        100
+      : 0;
+  const proPct =
+    mathPlan.targetMacros.protein > 0
+      ? (Math.abs(effectiveTotals.protein - mathPlan.targetMacros.protein) /
+          mathPlan.targetMacros.protein) *
+        100
+      : 0;
+  const carbPct =
+    mathPlan.targetMacros.carbs > 0
+      ? (Math.abs(effectiveTotals.carbs - mathPlan.targetMacros.carbs) /
+          mathPlan.targetMacros.carbs) *
+        100
+      : 0;
+  const fatPct =
+    mathPlan.targetMacros.fat > 0
+      ? (Math.abs(effectiveTotals.fat - mathPlan.targetMacros.fat) /
+          mathPlan.targetMacros.fat) *
+        100
+      : 0;
+  const unifiedOverallPct = Number(
+    (calPct * 0.4 + proPct * 0.2 + carbPct * 0.2 + fatPct * 0.2).toFixed(1)
+  );
+  const effectiveOverallPct = unifiedTotals ? unifiedOverallPct : deviation.overallPct;
+  const effectiveStatusLabel =
+    effectiveOverallPct <= 4
+      ? "Mükemmel Uyum"
+      : effectiveOverallPct <= 8
+        ? "İyi Uyum"
+        : effectiveOverallPct <= 15
+          ? "Kabul Edilebilir"
+          : "Yüksek Sapma";
 
   const formulaSummaryText = [
-    "Sapma (%) = (|Gerçek − Hedef| / Hedef) × 100",
+    `Sapma (%) = (|Gerçek − Hedef| / Hedef) × 100 | Makro Yuvarlama Farkı: ${
+      effectiveTotals.roundingDiffKcal > 0 ? "+" : ""
+    }${effectiveTotals.roundingDiffKcal} kcal`,
     ...mathPlan.formulaSteps.map(
       (step) => `${step.title}: ${step.formula} = ${step.substitution} → ${step.result}`
     ),
@@ -321,14 +383,15 @@ export function ResultsDashboard({
       {/* ÖZEL KUTU: MATEMATİK SAPMA % (Varsayılan Kapalı Akordeon) */}
       <MathDeviationAccordion
         key={profileSignature}
-        overallPct={deviation.overallPct}
-        statusLabel={shortAccuracyLabel}
+        overallPct={effectiveOverallPct}
+        statusLabel={effectiveStatusLabel}
         rows={deviationRows}
         formulaText={formulaSummaryText}
         defaultOpen={false}
       />
 
-      {/* Günlük Diyet Programı & Ölçeklenmiş Tarifler */}
+      {/* Günlük Diyet Programı & Ölçeklenmiş Tarifler (Tek kaynak aktifken çiftleşmeyi önle) */}
+      {!hideLegacyMeals && (
       <section className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
@@ -619,8 +682,10 @@ export function ResultsDashboard({
           })}
         </div>
       </section>
+      )}
 
-      {/* Alerji / Hastalık Filtre Raporu */}
+      {/* Alerji / Hastalık Filtre Raporu (Tek kaynak aktifken IntegratedDailyProgramSection içinde gösterilir) */}
+      {!hideLegacyMeals && (
       <section className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm print-break-inside-avoid">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
@@ -680,6 +745,7 @@ export function ResultsDashboard({
           </div>
         )}
       </section>
+      )}
 
       {/* Kişiye Özel Haftalık Spor Programı */}
       <section className="space-y-4">
@@ -691,9 +757,9 @@ export function ResultsDashboard({
             </h3>
             <p className="text-sm text-slate-500">
               Hareket satırlarına tıklayarak görsel ve doğru form rehberini
-              açabilirsiniz. Enerji hesabı:{" "}
+              açabilirsiniz. Enerji hesabı (yaklaşık):{" "}
               <code className="text-xs bg-slate-100 px-1.5 py-0.5 rounded font-mono">
-                kcal = MET × kilo (kg) × süre (saat)
+                kcal ≈ MET × kilo (kg) × süre (saat)
               </code>
             </p>
           </div>

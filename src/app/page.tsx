@@ -11,7 +11,6 @@ import {
 } from "@/components/ClinicalSwapAccordion";
 import { DisclaimerBanner } from "@/components/DisclaimerBanner";
 import { ExerciseMotionLab } from "@/components/ExerciseMotionLab";
-import { ScaledDietSection } from "@/components/ScaledDietSection";
 import { UserForm } from "@/components/UserForm";
 import { WeightGoalSummaryCard } from "@/components/WeightGoalSummaryCard";
 import {
@@ -53,6 +52,11 @@ import {
   ScaledMeal,
   UserProfile,
 } from "@/types";
+import { ALL_RECIPES } from "@/data/recipes";
+import {
+  buildFiveMealProgram,
+  type IntegratedMealSlotEntry,
+} from "@/lib/recipeScaler";
 import {
   Clock,
   Dumbbell,
@@ -65,15 +69,32 @@ import {
 } from "lucide-react";
 
 const INITIAL_PROFILE: UserProfile = {
-  heightCm: 170,
-  weightKg: 68,
-  age: 17,
+  heightCm: 0,
+  weightKg: 0,
+  age: 0,
   gender: "kadin",
   activityLevel: "orta",
   goal: "form_koruma",
   allergies: [],
   diseases: [],
 };
+
+function validateProfileInput(p: UserProfile): string | null {
+  if (!Number.isFinite(p.heightCm) || p.heightCm < 120 || p.heightCm > 230) {
+    return "Lütfen geçerli bir boy değeri girin (120–230 cm).";
+  }
+  if (!Number.isFinite(p.weightKg) || p.weightKg < 30 || p.weightKg > 250) {
+    return "Lütfen geçerli bir kilo değeri girin (30–250 kg).";
+  }
+  if (!Number.isFinite(p.age) || p.age < 12 || p.age > 100) {
+    return "Lütfen geçerli bir yaş değeri girin (12–100).";
+  }
+  return null;
+}
+
+function isProfileComplete(p: UserProfile): boolean {
+  return validateProfileInput(p) === null;
+}
 
 const RECIPES: Recipe[] = recipesData as Recipe[];
 const RECIPES_BY_ID: Record<string, Recipe> = Object.fromEntries(
@@ -261,6 +282,11 @@ function GenderAvatar({ gender }: { gender: Gender }) {
 export default function HomePage() {
   const [profile, setProfile] = useState<UserProfile>(INITIAL_PROFILE);
   const [profileHydrated, setProfileHydrated] = useState(false);
+  const [hasCalculated, setHasCalculated] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
+  const [slotOffsets, setSlotOffsets] = useState<
+    Partial<Record<IntegratedMealSlotEntry["slotKey"], number>>
+  >({});
   const [darkMode, setDarkMode] = useState(false);
   const [planVariant, setPlanVariant] = useState(0);
 
@@ -270,8 +296,8 @@ export default function HomePage() {
       const savedProfile = window.localStorage.getItem(PROFILE_STORAGE_KEY);
       if (savedProfile) {
         const parsed = JSON.parse(savedProfile) as Partial<UserProfile>;
-        if (parsed && typeof parsed === "object" && parsed.heightCm && parsed.weightKg) {
-          setProfile({
+        if (parsed && typeof parsed === "object") {
+          const merged: UserProfile = {
             ...INITIAL_PROFILE,
             ...parsed,
             allergies: Array.isArray(parsed.allergies) ? parsed.allergies : [],
@@ -282,7 +308,11 @@ export default function HomePage() {
             equipment: Array.isArray(parsed.equipment)
               ? parsed.equipment
               : undefined,
-          });
+          };
+          setProfile(merged);
+          if (isProfileComplete(merged)) {
+            setHasCalculated(true);
+          }
         }
       }
       const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
@@ -324,12 +354,7 @@ export default function HomePage() {
     swapFocus: string;
   } | null>(null);
   const profileKey = useMemo(() => buildTrackerProfileKey(profile), [profile]);
-  const [trackerRows, setTrackerRows] = useState<DailyChecklistRow[]>(() => [
-    createInitialDayOneRow(
-      calculateMathPlan(INITIAL_PROFILE).targetCalories,
-      "2026-12-30"
-    ),
-  ]);
+  const [trackerRows, setTrackerRows] = useState<DailyChecklistRow[]>([]);
   const [trackerHydrated, setTrackerHydrated] = useState(false);
   const prevProfileKeyRef = useRef<string | null>(null);
   const [activeDayIndex, setActiveDayIndex] = useState<number>(1);
@@ -341,37 +366,38 @@ export default function HomePage() {
   const [strictMode, setStrictMode] = useState(false);
   const resultsRef = useRef<HTMLDivElement>(null);
 
-  const baseMathPlan = useMemo(() => calculateMathPlan(profile), [profile]);
+  const effectiveProfile: UserProfile = useMemo(
+    () =>
+      isProfileComplete(profile)
+        ? profile
+        : { ...profile, heightCm: 170, weightKg: 70, age: 25 },
+    [profile]
+  );
+
+  const baseMathPlan = useMemo(
+    () => calculateMathPlan(effectiveProfile),
+    [effectiveProfile]
+  );
 
   const nutritionCheck = useMemo(
     () =>
       calculateNutrition({
-        age: profile.age,
-        weight: profile.weightKg,
-        height: profile.heightCm,
-        gender: profile.gender === "kadin" ? "Kadın" : "Erkek",
+        age: effectiveProfile.age,
+        weight: effectiveProfile.weightKg,
+        height: effectiveProfile.heightCm,
+        gender: effectiveProfile.gender === "kadin" ? "Kadın" : "Erkek",
         activity: baseMathPlan.activityMultiplier,
         goal:
-          profile.goal === "kilo_verme"
+          effectiveProfile.goal === "kilo_verme"
             ? "Kilo Verme"
-            : profile.goal === "kas_kazanma"
+            : effectiveProfile.goal === "kas_kazanma"
               ? "Kas Kazanma"
               : "Form Koruma",
-        specialConditions: profile.specialFlags ?? [],
-        medications: profile.medications ?? "",
-        hasChronicDisease: profile.diseases.length > 0,
+        specialConditions: effectiveProfile.specialFlags ?? [],
+        medications: effectiveProfile.medications ?? "",
+        hasChronicDisease: effectiveProfile.diseases.length > 0,
       }),
-    [
-      profile.age,
-      profile.weightKg,
-      profile.heightCm,
-      profile.gender,
-      profile.goal,
-      profile.specialFlags,
-      profile.medications,
-      profile.diseases,
-      baseMathPlan.activityMultiplier,
-    ]
+    [effectiveProfile, baseMathPlan.activityMultiplier]
   );
 
   // Tek birleştirilmiş effect: ilk açılışta localStorage doğrulama + profil değişiminde tam sıfırlama
@@ -489,20 +515,20 @@ export default function HomePage() {
   }, [selectedMeal, selectedExercise]);
 
   const mathPlan = useMemo(
-    () => calculateMathPlan(profile, adaptedOverride?.targetCalories),
-    [profile, adaptedOverride]
+    () => calculateMathPlan(effectiveProfile, adaptedOverride?.targetCalories),
+    [effectiveProfile, adaptedOverride]
   );
 
   const filterResult = useMemo(
     () =>
       filterRecipesForUser(
         RECIPES,
-        profile,
+        effectiveProfile,
         mathPlan,
         planVariant,
         adaptedOverride?.swapFocus
       ),
-    [profile, mathPlan, planVariant, adaptedOverride]
+    [effectiveProfile, mathPlan, planVariant, adaptedOverride]
   );
 
   const scalingResult = useMemo(
@@ -511,8 +537,8 @@ export default function HomePage() {
   );
 
   const workoutPlan = useMemo(
-    () => buildWorkoutPlan(profile, mathPlan),
-    [profile, mathPlan]
+    () => buildWorkoutPlan(effectiveProfile, mathPlan),
+    [effectiveProfile, mathPlan]
   );
 
   // Tek kaynak: formdaki alerji ve hastalık seçimlerini clinical evaluator ID'lerine eşle
@@ -725,23 +751,15 @@ export default function HomePage() {
   const weightGoalPlan = useMemo(
     () =>
       calculateWeightGoalPlan({
-        heightCm: profile.heightCm,
-        weightKg: profile.weightKg,
-        age: profile.age,
-        sex: profile.gender === "kadin" ? "female" : "male",
+        heightCm: effectiveProfile.heightCm,
+        weightKg: effectiveProfile.weightKg,
+        age: effectiveProfile.age,
+        sex: effectiveProfile.gender === "kadin" ? "female" : "male",
         activityMultiplier: mathPlan.activityMultiplier,
         goal: weightGoalType,
-        customTargetWeightKg: profile.targetWeightKg,
+        customTargetWeightKg: effectiveProfile.targetWeightKg,
       }),
-    [
-      profile.heightCm,
-      profile.weightKg,
-      profile.age,
-      profile.gender,
-      profile.targetWeightKg,
-      mathPlan.activityMultiplier,
-      weightGoalType,
-    ]
+    [effectiveProfile, mathPlan.activityMultiplier, weightGoalType]
   );
 
   // Kişi değiştiğinde eski seçili gün, alternatif sıra, modal ve geçici durumları sıfırla
@@ -758,20 +776,20 @@ export default function HomePage() {
     const out = new Set<string>();
     const map: Record<string, string> = {
       gluten: "Gluten",
-      sut: "Süt Ürünleri",
+      sut: "Süt",
       yumurta: "Yumurta",
-      kuruyemis: "Kuruyemiş / Susam",
-      yer_fistigi: "Kuruyemiş / Susam",
-      susam: "Kuruyemiş / Susam",
+      kuruyemis: "Ağaç Yemişleri",
+      yer_fistigi: "Yer Fıstığı",
+      susam: "Susam",
+      soya: "Soya",
       balik: "Balık",
-      kabuklu_deniz: "Balık",
+      kabuklu_deniz: "Kabuklu Deniz Ürünleri",
     };
     for (const a of profile.allergies) {
       if (map[a]) out.add(map[a]);
     }
     if (profile.diseases.includes("colyak")) out.add("Gluten");
-    if (profile.diseases.includes("laktoz_intoleransi"))
-      out.add("Süt Ürünleri");
+    if (profile.diseases.includes("laktoz_intoleransi")) out.add("Süt");
     return Array.from(out);
   }, [profile.allergies, profile.diseases]);
 
@@ -787,6 +805,38 @@ export default function HomePage() {
     }
     return Array.from(out);
   }, [profile.diseases]);
+
+  const activeSwapFocus: "high_satiety_low_gi" | "balanced_protein" | "standard" =
+    (adaptedOverride?.swapFocus as
+      | "high_satiety_low_gi"
+      | "balanced_protein"
+      | "standard") ?? "standard";
+
+  const fiveMealProgram = useMemo(
+    () =>
+      buildFiveMealProgram({
+        recipes: ALL_RECIPES,
+        dailyTargetKcal: mathPlan.targetCalories,
+        dayIndex: activeDayIndex,
+        allergies: integratedAllergies,
+        conditions: integratedConditions,
+        swapFocus: activeSwapFocus,
+        slotOffsets,
+      }),
+    [
+      mathPlan.targetCalories,
+      activeDayIndex,
+      integratedAllergies,
+      integratedConditions,
+      activeSwapFocus,
+      slotOffsets,
+    ]
+  );
+
+  // Gün veya profil değiştiğinde bireysel tarif değiştirme ofsetlerini sıfırla
+  useEffect(() => {
+    setSlotOffsets({});
+  }, [profileKey, activeDayIndex, activeSwapFocus]);
 
   const handleResetTracker = () => {
     const today = getTodayISO();
@@ -875,6 +925,14 @@ export default function HomePage() {
   };
 
   const handleCalculate = () => {
+    const err = validateProfileInput(profile);
+    if (err) {
+      setValidationError(err);
+      setHasCalculated(false);
+      return;
+    }
+    setValidationError(null);
+    setHasCalculated(true);
     setTimeout(() => {
       resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     }, 50);
@@ -941,133 +999,141 @@ export default function HomePage() {
             <GenderAvatar key={profile.gender} gender={profile.gender} />
           }
           strictMode={strictMode}
+          validationError={validationError}
           onToggleStrictMode={() => setStrictMode((v) => !v)}
           onClearHealth={handleClearHealth}
-          onChange={setProfile}
+          onChange={(next) => {
+            setProfile(next);
+            if (validationError && validateProfileInput(next) === null) {
+              setValidationError(null);
+            }
+          }}
           onSubmit={handleCalculate}
         />
 
-        {/* 18 yaş altı / özel durum / ilaç uzman desteği uyarısı (calculateNutrition -> expert_required) */}
-        {nutritionCheck.status === "expert_required" && (
-          <div
-            role="alert"
-            className="rounded-2xl border-2 border-amber-400 bg-amber-50 px-5 py-4 text-sm text-amber-950 shadow-sm"
-          >
-            <div className="font-bold">
-              Uzman Değerlendirmesi Gerekli (Güvenlik Kuralı)
-            </div>
-            <p className="mt-1 text-amber-900">
-              {nutritionCheck.message} Otomatik kalori açığı veya tıbbi diyet
-              reçetesi üretilmemiştir; lütfen uzman hekim ve diyetisyene danışın.
+        {!hasCalculated ? (
+          <section className="rounded-2xl border border-dashed border-emerald-300 bg-emerald-50/50 p-8 text-center space-y-2">
+            <h2 className="text-lg font-bold text-slate-900">
+              FITMATH AI&apos;ye Hoş Geldiniz
+            </h2>
+            <p className="text-sm text-slate-600 max-w-xl mx-auto">
+              Başlamak için yukarıdan <strong>boy, kilo, yaş</strong> ve sağlık
+              tercihlerinizi doldurup <strong>&ldquo;Programımı Hesapla&rdquo;</strong>{" "}
+              butonuna tıklayın. Örnek veya sahte profil verisi gösterilmez.
             </p>
-          </div>
-        )}
-
-        {/* Canlı Günlük Dashboard, Su Takibi & Haftalık Kilo/Bel Grafiği */}
-        <WellnessDashboard
-          profileKey={profileKey}
-          mathPlan={mathPlan}
-          activeTrackerRow={trackerRows[trackerRows.length - 1]}
-        />
-
-        {/* Sağlıklı Hedef Kilo ve Program Süresi (7700 kcal/kg modeli) */}
-        <WeightGoalSummaryCard
-          plan={weightGoalPlan}
-          currentWeightKg={profile.weightKg}
-        />
-
-        {/* Varsayılan kapalı Klinik Tarif Uyum ve Güvenli İkame Analizi */}
-        <ClinicalSwapAccordion
-          key={profileSignature}
-          items={clinicalSwapItems}
-          strictMode={strictMode}
-        />
-
-        {/* Günlük Program Takip Tablosu ve Ertesi Gün Adaptif Plan Motoru */}
-        <div className="space-y-2">
-          <AdherenceTrackerTable
-            rows={trackerRows}
-            baseDailyTargetKcal={baseMathPlan.targetCalories}
-            sex={profile.gender === "kadin" ? "female" : "male"}
-            goal={weightGoalType}
-            remainingDays={Math.max(3, weightGoalPlan.estimatedWeeks * 7 - trackerRows.length)}
-            onToggleCheck={handleToggleTrackerCheck}
-            onGenerateNextDay={handleGenerateNextDay}
-            onResetTracker={handleResetTracker}
-          />
-          {adaptedOverride && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs text-emerald-900">
-              <span>
-                <strong>Adaptif Günlük Plan Aktif:</strong> Yeni hedef{" "}
-                <strong>{adaptedOverride.targetCalories} kcal</strong> (Temel hedef:{" "}
-                {baseMathPlan.targetCalories} kcal) · Tarifler alerji/hastalık
-                filtrenize göre güncellendi.
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setAdaptedOverride(null);
-                  setPlanVariant(0);
-                }}
-                className="rounded-lg border border-emerald-300 bg-white px-2.5 py-1 font-semibold text-emerald-800 hover:bg-emerald-100 transition"
+          </section>
+        ) : (
+          <>
+            {/* 18 yaş altı / özel durum / ilaç uzman desteği uyarısı (calculateNutrition -> expert_required) */}
+            {nutritionCheck.status === "expert_required" && (
+              <div
+                role="alert"
+                className="rounded-2xl border-2 border-amber-400 bg-amber-50 px-5 py-4 text-sm text-amber-950 shadow-sm"
               >
-                Temel Hedefe Dön
-              </button>
+                <div className="font-bold">
+                  Uzman Değerlendirmesi Gerekli (Güvenlik Kuralı)
+                </div>
+                <p className="mt-1 text-amber-900">
+                  {nutritionCheck.message} Otomatik kalori açığı veya tıbbi diyet
+                  reçetesi üretilmemiştir; lütfen uzman hekim ve diyetisyene danışın.
+                </p>
+              </div>
+            )}
+
+            {/* Canlı Günlük Dashboard, Su Takibi & Haftalık Kilo/Bel Grafiği */}
+            <WellnessDashboard
+              profileKey={profileKey}
+              mathPlan={mathPlan}
+              activeTrackerRow={trackerRows[trackerRows.length - 1]}
+            />
+
+            {/* Sağlıklı Hedef Kilo ve Program Süresi (7700 kcal/kg modeli) */}
+            <WeightGoalSummaryCard
+              plan={weightGoalPlan}
+              currentWeightKg={effectiveProfile.weightKg}
+            />
+
+            {/* Günlük Program Takip Tablosu ve Ertesi Gün Adaptif Plan Motoru */}
+            <div className="space-y-2">
+              <AdherenceTrackerTable
+                rows={trackerRows}
+                baseDailyTargetKcal={baseMathPlan.targetCalories}
+                sex={effectiveProfile.gender === "kadin" ? "female" : "male"}
+                goal={weightGoalType}
+                remainingDays={Math.max(
+                  3,
+                  weightGoalPlan.estimatedWeeks * 7 - trackerRows.length
+                )}
+                onToggleCheck={handleToggleTrackerCheck}
+                onGenerateNextDay={handleGenerateNextDay}
+                onResetTracker={handleResetTracker}
+              />
+              {adaptedOverride && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs text-emerald-900">
+                  <span>
+                    <strong>Adaptif Günlük Plan Aktif:</strong> Yeni hedef{" "}
+                    <strong>{adaptedOverride.targetCalories} kcal</strong> (Temel hedef:{" "}
+                    {baseMathPlan.targetCalories} kcal) · Tarifler alerji/hastalık
+                    filtrenize göre güncellendi.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAdaptedOverride(null);
+                      setPlanVariant(0);
+                    }}
+                    className="rounded-lg border border-emerald-300 bg-white px-2.5 py-1 font-semibold text-emerald-800 hover:bg-emerald-100 transition"
+                  >
+                    Temel Hedefe Dön
+                  </button>
+                </div>
+              )}
             </div>
-          )}
-        </div>
 
-        <div ref={resultsRef} className="scroll-mt-20 space-y-6">
-          {/* 200 Tariflik ALL_RECIPES Entegre Günlük Diyet Programı & Ölçeklenmiş Tarifler */}
-          <IntegratedDailyProgramSection
-            activeDayIndex={activeDayIndex}
-            dailyTargetKcal={mathPlan.targetCalories}
-            allergies={integratedAllergies}
-            conditions={integratedConditions}
-            swapFocus={
-              (adaptedOverride?.swapFocus as
-                | "high_satiety_low_gi"
-                | "balanced_protein"
-                | "standard") ?? "standard"
-            }
-            profileKey={profileKey}
-          />
+            <div ref={resultsRef} className="scroll-mt-20 space-y-6">
+              {/* Tek Birleşik 200 Tariflik Günlük 5 Öğünlük Diyet Programı & Filtre Raporu */}
+              <IntegratedDailyProgramSection
+                activeDayIndex={activeDayIndex}
+                dailyTargetKcal={mathPlan.targetCalories}
+                entries={fiveMealProgram.entries}
+                totals={fiveMealProgram.totals}
+                filterAudit={fiveMealProgram.filterAudit}
+                swapFocus={activeSwapFocus}
+                onSwapSlot={(slotKey) =>
+                  setSlotOffsets((prev) => ({
+                    ...prev,
+                    [slotKey]: (prev[slotKey] ?? 0) + 1,
+                  }))
+                }
+              />
 
-          <ResultsDashboard
-            key={profileSignature}
-            profileSignature={profileSignature}
-            gender={profile.gender}
-            mathPlan={mathPlan}
-            filterResult={filterResult}
-            scalingResult={scalingResult}
-            workoutPlan={workoutPlan}
-            fallbackImageUrl={FALLBACK_RECIPE_IMAGE}
-            fallbackExerciseImageUrl={FALLBACK_EXERCISE_IMAGE}
-            planVariant={planVariant}
-            onRefreshPlan={handleRefreshPlan}
-            onSelectMeal={setSelectedMeal}
-            onSelectExercise={setSelectedExercise}
-          />
-        </div>
+              <ResultsDashboard
+                key={profileSignature}
+                profileSignature={profileSignature}
+                gender={effectiveProfile.gender}
+                mathPlan={mathPlan}
+                filterResult={filterResult}
+                scalingResult={scalingResult}
+                workoutPlan={workoutPlan}
+                fallbackImageUrl={FALLBACK_RECIPE_IMAGE}
+                fallbackExerciseImageUrl={FALLBACK_EXERCISE_IMAGE}
+                planVariant={planVariant}
+                hideLegacyMeals={true}
+                unifiedTotals={fiveMealProgram.totals}
+                onRefreshPlan={handleRefreshPlan}
+                onSelectMeal={setSelectedMeal}
+                onSelectExercise={setSelectedExercise}
+              />
+            </div>
 
-        {/* Profil İmzasına Göre Deterministik 7 Günlük Ölçeklenmiş Plan (ScaledDietSection) */}
-        <section className="rounded-2xl bg-[#191A22] border border-white/10 p-6 shadow-md space-y-4 print-break-inside-avoid">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 border-b border-white/10 pb-3">
-            <span className="text-xs font-medium text-slate-300">
-              7 Günlük Profil İmzası (FNV-1a hash ile otomatik ölçekleme)
-            </span>
-            <code className="text-[11px] font-mono bg-white/5 border border-white/10 text-teal-200 rounded-lg px-2.5 py-1 break-all">
-              İmza: {profileSignature}
-            </code>
-          </div>
-          <ScaledDietSection
-            key={`${profileSignature}-${selectedDayIndex}-v${planVariant}`}
-            profile={planEngineProfile}
-            selectedDayIndex={selectedDayIndex}
-            onSelectDay={setSelectedDayIndex}
-            onRefreshPlan={handleRefreshPlan}
-          />
-        </section>
+            {/* Varsayılan kapalı Klinik Tarif Uyum ve Güvenli İkame Analizi */}
+            <ClinicalSwapAccordion
+              key={profileSignature}
+              items={clinicalSwapItems}
+              strictMode={strictMode}
+            />
+          </>
+        )}
       </main>
 
       {/* Tarif Görseli Lightbox Modalı */}

@@ -30,6 +30,10 @@ export interface RecipeItem {
   carbsG: number;
   fatG: number;
   allergens: string[];
+  /** Çapraz bulaşma / gizli içerik risk notu */
+  crossContaminationNote?: string;
+  /** Besin değerlerinin tahmini olup olmadığını açıkça belirtir */
+  isNutritionEstimated?: boolean;
   chronicRestrictions: string[];
   image: string;
   fallbackImage: string;
@@ -266,8 +270,8 @@ function estimateMacros(mealType: MealType, rawText: string) {
 
 function detectAllergens(rawText: string): string[] {
   const s = rawText.toLocaleLowerCase("tr-TR");
-  const out: string[] = [];
-  if (s.includes("yumurta")) out.push("Yumurta");
+  const out = new Set<string>();
+  if (s.includes("yumurta")) out.add("Yumurta");
   if (
     s.includes("peynir") ||
     s.includes("süt") ||
@@ -276,10 +280,9 @@ function detectAllergens(rawText: string): string[] {
     s.includes("tereyağı") ||
     s.includes("ayran") ||
     s.includes("kaşar") ||
-    s.includes("lor") ||
-    s.includes("labne")
+    /(^|[\s,.;])(lor|lorla|lorlu|labne|kaymak)($|[\s,.;-])/.test(s)
   ) {
-    out.push("Süt Ürünleri");
+    out.add("Süt");
   }
   if (
     /(^|[\s,.;])(un|unlu|unu|buğday|ekmek|ekmeği|ekmeğe|yufka|yufkaya|bulgur|bulgurla|bulguru|makarna|makarnayı|erişte|erişteyi|yulaf|yulafı|yulaflı|şehriye|şehriyeyi|simit|bazlama|lavaş|lavaşa|galeta|galetayla|kraker|irmik|irmiği|poğaça|açma|börek|böreği|pişi|kete|krep|krepleri|mantı|mantıları|hamur|hamuru)($|[\s,.;-])/.test(
@@ -288,17 +291,25 @@ function detectAllergens(rawText: string): string[] {
     !s.includes("mısır unu") &&
     !s.includes("nohut unu")
   ) {
-    out.push("Gluten");
+    out.add("Gluten");
+  }
+  if (s.includes("yer fıstığı") || s.includes("fıstık ezmesi") || s.includes("fıstıklı")) {
+    out.add("Yer Fıstığı");
   }
   if (
     s.includes("ceviz") ||
     s.includes("badem") ||
     s.includes("fındık") ||
-    s.includes("fıstık") ||
-    s.includes("tahin") ||
-    s.includes("susam")
+    s.includes("kaju") ||
+    s.includes("antep fıstığı")
   ) {
-    out.push("Kuruyemiş / Susam");
+    out.add("Ağaç Yemişleri");
+  }
+  if (s.includes("tahin") || s.includes("susam")) {
+    out.add("Susam");
+  }
+  if (s.includes("soya") || s.includes("tofu") || s.includes("edamame")) {
+    out.add("Soya");
   }
   if (
     s.includes("balık") ||
@@ -306,9 +317,32 @@ function detectAllergens(rawText: string): string[] {
     s.includes("levrek") ||
     /(^|[\s,.;])ton($|[\s,.;])/.test(s)
   ) {
-    out.push("Balık");
+    out.add("Balık");
   }
-  return out;
+  if (
+    s.includes("karides") ||
+    s.includes("midye") ||
+    s.includes("kalamar") ||
+    s.includes("yengeç")
+  ) {
+    out.add("Kabuklu Deniz Ürünleri");
+  }
+  return Array.from(out);
+}
+
+function detectCrossContamination(allergens: string[], rawText: string): string | undefined {
+  const s = rawText.toLocaleLowerCase("tr-TR");
+  const notes: string[] = [];
+  if (allergens.includes("Gluten") || s.includes("yulaf")) {
+    notes.push("Gluten çapraz bulaşma riski olabilir (sertifikalı ürün kontrol edin).");
+  }
+  if (allergens.includes("Susam") || allergens.includes("Ağaç Yemişleri") || allergens.includes("Yer Fıstığı")) {
+    notes.push("Aynı üretim bandında iz miktarda kuruyemiş/susam bulunabilir.");
+  }
+  if (s.includes("salça") || s.includes("sos") || s.includes("hazır")) {
+    notes.push("Hazır sos/salçada gizli şeker, sodyum veya alerjen etiketini kontrol edin.");
+  }
+  return notes.length > 0 ? notes.join(" ") : undefined;
 }
 
 function detectChronicFlags(rawText: string): string[] {
@@ -362,6 +396,7 @@ function parseRawSection(
       const image = resolveRecipeImage(mealType, id, title, index, prevImage);
       prevImage = image;
 
+      const allergens = detectAllergens(fullText);
       return {
         id,
         code: `${prefix.toUpperCase()}-${String(no).padStart(2, "0")}`,
@@ -370,7 +405,9 @@ function parseRawSection(
         ingredientsSummary: ingredientsPart ?? "",
         instructions: restSteps.join(". ") || detail || "",
         ...macros,
-        allergens: detectAllergens(fullText),
+        allergens,
+        crossContaminationNote: detectCrossContamination(allergens, fullText),
+        isNutritionEstimated: true,
         chronicRestrictions: detectChronicFlags(fullText),
         image,
         fallbackImage:

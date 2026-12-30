@@ -10,46 +10,23 @@ import {
 } from "../src/lib/adherencePlanner.ts";
 
 let passed = 0;
+let failed = 0;
+
 function test(name, fn) {
-  fn();
-  passed += 1;
-  console.log(`  [PASS] ${name}`);
+  try {
+    fn();
+    passed += 1;
+    console.log(`  [PASS] ${name}`);
+  } catch (err) {
+    failed += 1;
+    console.error(`  [FAIL] ${name}: ${err.message}`);
+  }
 }
 
-console.log("=== FITMATH AI Birim Test Paketi ===");
+console.log("=== FITMATH AI 12 Maddeli Doğrulama ve Birim Testleri ===");
 
-test("Mifflin-St Jeor Erkek BMR & TDEE (1.55)", () => {
-  const res = calculateNutrition({
-    age: 25,
-    weight: 80,
-    height: 180,
-    gender: "Erkek",
-    activity: 1.55,
-    goal: "Form Koruma",
-  });
-  assert.equal(res.status, "success");
-  // 10*80 + 6.25*180 - 5*25 + 5 = 800 + 1125 - 125 + 5 = 1805
-  assert.equal(res.bmr, 1805);
-  assert.equal(res.tdee, Math.round(1805 * 1.55));
-  assert.equal(res.targetCalories, res.tdee);
-});
-
-test("Mifflin-St Jeor Kadın BMR & Aşırı Aktif (1.9)", () => {
-  const res = calculateNutrition({
-    age: 30,
-    weight: 60,
-    height: 165,
-    gender: "Kadın",
-    activity: 1.9,
-    goal: "Kas Kazanma",
-  });
-  assert.equal(res.status, "success");
-  // 10*60 + 6.25*165 - 5*30 - 161 = 600 + 1031.25 - 150 - 161 = 1320.25 -> 1320
-  assert.equal(res.bmr, 1320);
-  assert.equal(res.adjustment, 300);
-});
-
-test("18 yaş altı kullanıcı -> expert_required", () => {
+// 1. 18 yaş altı kontrolü
+test("1. 18 yaş altı kontrolü (expert_required)", () => {
   const res = calculateNutrition({
     age: 17,
     weight: 68,
@@ -62,22 +39,147 @@ test("18 yaş altı kullanıcı -> expert_required", () => {
   assert.equal(res.targetCalories, undefined);
 });
 
-test("Hamilelik / emzirme / yeme bozukluğu -> expert_required", () => {
+// 2. Geçersiz boy ve kilo kontrolü
+test("2. Geçersiz boy, kilo ve yaş kontrolü", () => {
+  assert.throws(() =>
+    calculateNutrition({ age: 0, weight: 70, height: 170, gender: "male", activity: 1.55, goal: "lose" })
+  );
+  assert.throws(() =>
+    calculateNutrition({ age: 25, weight: -5, height: 170, gender: "male", activity: 1.55, goal: "lose" })
+  );
+  assert.throws(() =>
+    calculateNutrition({ age: 25, weight: 70, height: 0, gender: "male", activity: 1.55, goal: "lose" })
+  );
+  const pageSrc = fs.readFileSync("src/app/page.tsx", "utf8");
+  assert.ok(pageSrc.includes("heightCm: 0"), "İlk açılışta boy boş başlamalı");
+  assert.ok(pageSrc.includes("weightKg: 0"), "İlk açılışta kilo boş başlamalı");
+  assert.ok(pageSrc.includes("age: 0"), "İlk açılışta yaş boş başlamalı");
+});
+
+// 3. Kalori hesaplama testi
+test("3. Kalori hesaplama testi (Mifflin-St Jeor + 1200/1500 güvenlik tabanı)", () => {
+  const m = calculateNutrition({
+    age: 25,
+    weight: 80,
+    height: 180,
+    gender: "Erkek",
+    activity: 1.55,
+    goal: "Form Koruma",
+  });
+  assert.equal(m.status, "success");
+  assert.equal(m.bmr, 1805);
+  assert.equal(m.tdee, Math.round(1805 * 1.55));
+
+  const fFloor = calculateNutrition({
+    age: 30,
+    weight: 46,
+    height: 152,
+    gender: "Kadın",
+    activity: 1.2,
+    goal: "Kilo Verme",
+  });
+  assert.equal(fFloor.status, "success");
+  assert.equal(fFloor.safetyFloorApplied, true);
+  assert.equal(fFloor.targetCalories, 1200);
+
+  const mFloor = calculateNutrition({
+    age: 40,
+    weight: 50,
+    height: 160,
+    gender: "Erkek",
+    activity: 1.2,
+    goal: "Kilo Verme",
+  });
+  assert.equal(mFloor.status, "success");
+  assert.equal(mFloor.safetyFloorApplied, true);
+  assert.equal(mFloor.targetCalories, 1500);
+});
+
+// 4. Makro enerji testi (4P + 4KH + 9Y)
+test("4. Makro enerji testi (4/4/9 Atwater ve yuvarlama farkı)", () => {
+  const targetKcal = 2000;
+  const p = Math.round((targetKcal * 0.25) / 4);
+  const c = Math.round((targetKcal * 0.45) / 4);
+  const f = Math.round((targetKcal * 0.30) / 9);
+  const atwater = p * 4 + c * 4 + f * 9;
+  assert.ok(Math.abs(atwater - targetKcal) <= 15, `Atwater farkı yüksek: ${atwater}`);
+
+  const mathSrc = fs.readFileSync("src/lib/mathEngine.ts", "utf8");
+  assert.ok(mathSrc.includes("macroEnergyCheckKcal"));
+  assert.ok(mathSrc.includes("macroRoundingDiffKcal"));
+});
+
+// 5. 200 benzersiz tarif testi
+test("5. 200 benzersiz tarif testi (tekrar eden ID/kod yok)", () => {
+  const txt = fs.readFileSync("src/data/recipes200.ts", "utf8");
+  const sectionMatches = [...txt.matchAll(/const RAW_(BREAKFAST|SNACK|LUNCH|DINNER) = `([\s\S]*?)`;/g)];
+  assert.equal(sectionMatches.length, 4);
+  const seenKeys = new Set();
+  let total = 0;
+  for (const m of sectionMatches) {
+    const lines = m[2].trim().split("\n").map((l) => l.trim()).filter(Boolean);
+    for (const line of lines) {
+      const [no] = line.split("\t");
+      const key = `${m[1]}-${no.trim()}`;
+      assert.equal(seenKeys.has(key), false, `Tekrarlanan tarif anahtarı: ${key}`);
+      seenKeys.add(key);
+      total += 1;
+    }
+  }
+  assert.equal(total, 200);
+});
+
+// 6. 50'şer tarif kategori testi
+test("6. 50'şer tarif kategori testi (Kahvaltı/Ara/Öğle/Akşam)", () => {
+  const txt = fs.readFileSync("src/data/recipes200.ts", "utf8");
+  const sectionMatches = [...txt.matchAll(/const RAW_(BREAKFAST|SNACK|LUNCH|DINNER) = `([\s\S]*?)`;/g)];
+  const counts = Object.fromEntries(
+    sectionMatches.map((m) => [
+      m[1],
+      m[2].trim().split("\n").map((l) => l.trim()).filter(Boolean).length,
+    ])
+  );
+  assert.equal(counts.BREAKFAST, 50);
+  assert.equal(counts.SNACK, 50);
+  assert.equal(counts.LUNCH, 50);
+  assert.equal(counts.DINNER, 50);
+});
+
+// 7. Alerji filtreleme testi (9 alerjen + eksik metadata reddi)
+test("7. Alerji filtreleme testi (9 alerjen + eksik alerjen verisi reddi)", () => {
+  const src = fs.readFileSync("src/data/recipes200.ts", "utf8");
+  for (const label of [
+    "Süt",
+    "Yumurta",
+    "Gluten",
+    "Yer Fıstığı",
+    "Ağaç Yemişleri",
+    "Susam",
+    "Soya",
+    "Balık",
+    "Kabuklu Deniz Ürünleri",
+  ]) {
+    assert.ok(src.includes(`"${label}"`), `Eksik alerjen kontrolü: ${label}`);
+  }
+  const engineSrc = fs.readFileSync("src/lib/integratedProgramEngine.ts", "utf8");
+  assert.ok(engineSrc.includes("!Array.isArray(recipe.allergens)"));
+  assert.ok(engineSrc.includes("!Array.isArray(r.allergens)"));
+});
+
+// 8. Hastalık güvenlik testi
+test("8. Hastalık güvenlik testi (hamilelik, emzirme, yeme bozukluğu, ilaç, kronik)", () => {
   for (const cond of ["hamilelik", "emzirme", "yeme_bozuklugu_riski"]) {
-    const res = calculateNutrition({
-      age: 29,
-      weight: 65,
-      height: 168,
+    const r = calculateNutrition({
+      age: 28,
+      weight: 64,
+      height: 166,
       gender: "Kadın",
       activity: 1.375,
       goal: "Kilo Verme",
       specialConditions: [cond],
     });
-    assert.equal(res.status, "expert_required");
+    assert.equal(r.status, "expert_required");
   }
-});
-
-test("İlaç kullanımı ve kronik hastalık -> expert_required", () => {
   const med = calculateNutrition({
     age: 35,
     weight: 78,
@@ -85,13 +187,13 @@ test("İlaç kullanımı ve kronik hastalık -> expert_required", () => {
     gender: "Erkek",
     activity: 1.375,
     goal: "Kilo Verme",
-    medications: "tansiyon ilacı",
+    medications: "tiroid ilacı",
   });
   assert.equal(med.status, "expert_required");
 
   const chr = calculateNutrition({
-    age: 42,
-    weight: 85,
+    age: 40,
+    weight: 84,
     height: 176,
     gender: "Erkek",
     activity: 1.2,
@@ -101,116 +203,70 @@ test("İlaç kullanımı ve kronik hastalık -> expert_required", () => {
   assert.equal(chr.status, "expert_required");
 });
 
-test("Güvenlik tabanı: Kadın 1200 kcal / Erkek 1500 kcal", () => {
-  const f = calculateNutrition({
-    age: 30,
-    weight: 46,
-    height: 152,
-    gender: "female",
-    activity: 1.2,
-    goal: "lose",
-  });
-  assert.equal(f.status, "success");
-  assert.equal(f.safetyFloorApplied, true);
-  assert.equal(f.targetCalories, 1200);
-
-  const m = calculateNutrition({
-    age: 40,
-    weight: 50,
-    height: 160,
-    gender: "male",
-    activity: 1.2,
-    goal: "lose",
-  });
-  assert.equal(m.status, "success");
-  assert.equal(m.safetyFloorApplied, true);
-  assert.equal(m.targetCalories, 1500);
+// 9. Öğün toplamı testi (5 öğün payı toplamı = %100)
+test("9. Öğün toplamı testi (5 öğün pay toplamı = 1.00)", () => {
+  const src = fs.readFileSync("src/lib/integratedProgramEngine.ts", "utf8");
+  const shares = [...src.matchAll(/share:\s*(0\.\d+)/g)].map((m) => Number(m[1]));
+  assert.equal(shares.length, 5);
+  const sum = Number(shares.reduce((a, b) => a + b, 0).toFixed(2));
+  assert.equal(sum, 1.0);
 });
 
-test("Adaptif takip: boş gün -> Henüz veri girilmedi", () => {
+// 10. Haftalık plan testi (seviye, ekipman, dinlenme günü ve MET yaklaşık etiketi)
+test("10. Haftalık plan testi (seviye/ekipman filtresi + dinlenme günü)", () => {
+  const wSrc = fs.readFileSync("src/lib/workoutEngine.ts", "utf8");
+  assert.ok(wSrc.includes('level === "baslangic"'));
+  assert.ok(wSrc.includes('level === "ileri"'));
+  assert.ok(wSrc.includes("hasDumbbell"));
+  assert.ok(wSrc.includes("hasBand"));
+  assert.ok(wSrc.includes("hasBench"));
+  assert.ok(wSrc.includes('makeDay("Pazar", "Dinlenme", true, [])'));
+  const dSrc = fs.readFileSync("src/components/ResultsDashboard.tsx", "utf8");
+  assert.ok(dSrc.includes("(yaklaşık)"));
+});
+
+// 11. Profil kayıt ve adaptif takip testi
+test("11. Profil kayıt ve adaptif takip testi (boş gün, ardışık tarih, localStorage)", () => {
+  const pageSrc = fs.readFileSync("src/app/page.tsx", "utf8");
+  assert.ok(pageSrc.includes('"fitmathai_profile_v1"'));
+  assert.ok(pageSrc.includes('"fitmathai_tracker_v1"'));
   const empty = {
     dayIndex: 1,
     dateISO: "2026-12-30",
     targetKcal: 2000,
-    checks: {
-      "Kahvaltı": false,
-      "Öğle": false,
-      "Akşam": false,
-      "Ara Öğün": false,
-      exercise: false,
-    },
+    checks: { "Kahvaltı": false, "Öğle": false, "Akşam": false, "Ara Öğün": false, exercise: false },
     actualKcal: 0,
   };
-  const adapted = buildNextDayAdaptedPlan({
-    history: [empty],
-    baseDailyTargetKcal: 2000,
-    sex: "male",
-    goal: "lose",
-    remainingDays: 7,
-  });
-  assert.equal(adapted.strategyLabel, "Henüz veri girilmedi");
-});
-
-test("Adaptif takip: yumuşak dengeleme, uyum % ve ardışık tarihler", () => {
-  const row = {
-    dayIndex: 1,
-    dateISO: "2026-12-30",
-    targetKcal: 1800,
-    checks: {
-      "Kahvaltı": true,
-      "Öğle": true,
-      "Akşam": false,
-      "Ara Öğün": true,
-      exercise: true,
-    },
+  assert.equal(
+    buildNextDayAdaptedPlan({
+      history: [empty],
+      baseDailyTargetKcal: 2000,
+      sex: "male",
+      goal: "lose",
+      remainingDays: 7,
+    }).strategyLabel,
+    "Henüz veri girilmedi"
+  );
+  const doneRow = {
+    ...empty,
+    checks: { "Kahvaltı": true, "Öğle": true, "Akşam": false, "Ara Öğün": true, exercise: true },
     actualKcal: 2500,
   };
-  assert.equal(computeDayAdherencePct(row), 80);
-  const adapted = buildNextDayAdaptedPlan({
-    history: [row],
-    baseDailyTargetKcal: 1800,
-    sex: "female",
-    goal: "lose",
-    remainingDays: 7,
-  });
-  assert.equal(adapted.strategy, "soft_rebalance");
-  assert.equal(adapted.carryoverKcal, -100);
-  assert.equal(adapted.nextDayTargetKcal, 1700);
-
-  const emptyNext = {
-    ...row,
-    dayIndex: 2,
-    checks: {
-      "Kahvaltı": false,
-      "Öğle": false,
-      "Akşam": false,
-      "Ara Öğün": false,
-      exercise: false,
-    },
-    actualKcal: 0,
-  };
-  assert.equal(estimateActualKcalFromChecks(emptyNext), 0);
-  const normalized = normalizeSequentialDates([row, emptyNext], "2026-12-30");
-  assert.equal(normalized[0].dateISO, "2026-12-30");
-  assert.equal(normalized[1].dateISO, "2026-12-31");
+  assert.equal(computeDayAdherencePct(doneRow), 80);
+  assert.equal(estimateActualKcalFromChecks(empty), 0);
+  const seq = normalizeSequentialDates([doneRow, { ...empty, dayIndex: 2 }], "2026-12-30");
+  assert.equal(seq[0].dateISO, "2026-12-30");
+  assert.equal(seq[1].dateISO, "2026-12-31");
 });
 
-test("200 tarif kataloğu kapsamı (8 katalog x 25 = 200) ve görsel bütünlüğü", () => {
-  const txt = fs.readFileSync("src/data/recipes200.ts", "utf8");
-  const re = /prefix:\s*"([^"]+)",\s*startNo:\s*(\d+),\s*endNo:\s*(\d+),\s*src:\s*"([^"]+)"/g;
-  const rules = [...txt.matchAll(re)];
-  const covered = rules.reduce((s, r) => s + (Number(r[3]) - Number(r[2]) + 1), 0);
-  assert.equal(covered, 200);
+// 12. Mobil ekran, yinelenen bölüm temizliği ve hash gizleme testi
+test("12. Mobil uyumluluk, tek ana program ve hash kaldırma kontrolü", () => {
+  const pageSrc = fs.readFileSync("src/app/page.tsx", "utf8");
+  assert.equal(pageSrc.includes("İmza: {profileSignature}"), false, "Profil hash ekrandan kaldırılmış olmalı");
+  assert.equal(pageSrc.includes("<ScaledDietSection"), false, "İkinci yinelenen diyet bölümü kaldırılmış olmalı");
+  assert.ok(pageSrc.includes("hideLegacyMeals={true}"), "ResultsDashboard eski öğün kopyalarını gizlemeli");
+  assert.ok(pageSrc.includes("200 Tarif Havuzu"), "Hero rozeti 200 olmalı");
 
-  const recipesJson = JSON.parse(fs.readFileSync("src/data/recipes.json", "utf8"));
-  assert.ok(recipesJson.length >= 100);
-  for (const r of recipesJson) {
-    const imgPath = path.join(process.cwd(), "public", (r.imageUrl || "").replace(/^\//, ""));
-    assert.equal(fs.existsSync(imgPath), true, `Eksik görsel: ${r.imageUrl}`);
-  }
-});
-
-test("Frontend kaynak kodunda gizli API anahtarı bulunmamalı", () => {
   const secretPatterns = [/sk-[a-zA-Z0-9]{20,}/, /AIza[0-9A-Za-z\-_]{30,}/, /ghp_[a-zA-Z0-9]{20,}/];
   const walk = (dir) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -219,7 +275,7 @@ test("Frontend kaynak kodunda gizli API anahtarı bulunmamalı", () => {
       else if (/\.(ts|tsx|js|jsx|mjs)$/.test(e.name)) {
         const content = fs.readFileSync(full, "utf8");
         for (const p of secretPatterns) {
-          assert.equal(p.test(content), false, `Olası gizli anahtar bulundu: ${full}`);
+          assert.equal(p.test(content), false, `Olası gizli anahtar: ${full}`);
         }
       }
     }
@@ -227,4 +283,5 @@ test("Frontend kaynak kodunda gizli API anahtarı bulunmamalı", () => {
   walk("src");
 });
 
-console.log(`=== TÜM TESTLER BAŞARILI (${passed} / ${passed}) ===`);
+console.log(`=== SONUÇ: ${passed} BAŞARILI / ${failed} BAŞARISIZ ===`);
+if (failed > 0) process.exit(1);

@@ -21,6 +21,7 @@ interface UserFormProps {
   profile: UserProfile;
   avatar?: React.ReactNode;
   strictMode: boolean;
+  validationError?: string | null;
   onToggleStrictMode: () => void;
   onClearHealth: () => void;
   onChange: (next: UserProfile) => void;
@@ -31,6 +32,7 @@ export function UserForm({
   profile,
   avatar,
   strictMode,
+  validationError,
   onToggleStrictMode,
   onClearHealth,
   onChange,
@@ -118,9 +120,13 @@ export function UserForm({
             min={120}
             max={230}
             required
-            value={profile.heightCm}
+            placeholder="Örn. 170"
+            value={profile.heightCm > 0 ? profile.heightCm : ""}
             onChange={(e) =>
-              onChange({ ...profile, heightCm: Number(e.target.value) || 120 })
+              onChange({
+                ...profile,
+                heightCm: e.target.value ? Number(e.target.value) : 0,
+              })
             }
             className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-slate-900 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none"
           />
@@ -134,9 +140,13 @@ export function UserForm({
             max={250}
             step="0.5"
             required
-            value={profile.weightKg}
+            placeholder="Örn. 68"
+            value={profile.weightKg > 0 ? profile.weightKg : ""}
             onChange={(e) =>
-              onChange({ ...profile, weightKg: Number(e.target.value) || 30 })
+              onChange({
+                ...profile,
+                weightKg: e.target.value ? Number(e.target.value) : 0,
+              })
             }
             className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-slate-900 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none"
           />
@@ -149,9 +159,13 @@ export function UserForm({
             min={12}
             max={100}
             required
-            value={profile.age}
+            placeholder="Örn. 24"
+            value={profile.age > 0 ? profile.age : ""}
             onChange={(e) =>
-              onChange({ ...profile, age: Number(e.target.value) || 12 })
+              onChange({
+                ...profile,
+                age: e.target.value ? Number(e.target.value) : 0,
+              })
             }
             className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-slate-900 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none"
           />
@@ -498,6 +512,15 @@ export function UserForm({
           />
         </label>
       </div>
+
+      {validationError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800"
+        >
+          {validationError}
+        </div>
+      )}
 
       <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <p className="text-xs text-slate-500">
