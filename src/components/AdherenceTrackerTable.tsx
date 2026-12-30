@@ -15,7 +15,6 @@ interface Props {
   sex: "male" | "female";
   goal: "lose" | "maintain" | "gain";
   remainingDays: number;
-  profileChangedWarning?: boolean;
   onToggleCheck: (dayIndex: number, key: MealSlot | "exercise") => void;
   onGenerateNextDay: (adaptedTargetKcal: number, swapFocus: string) => void;
   onResetTracker?: () => void;
@@ -29,7 +28,6 @@ export function AdherenceTrackerTable({
   sex,
   goal,
   remainingDays,
-  profileChangedWarning = false,
   onToggleCheck,
   onGenerateNextDay,
   onResetTracker,
@@ -66,7 +64,7 @@ export function AdherenceTrackerTable({
               onClick={onResetTracker}
               className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
             >
-              Yeni Kişi İçin Takibi Sıfırla
+              Takibi Sıfırla
             </button>
           )}
           <button
@@ -78,24 +76,6 @@ export function AdherenceTrackerTable({
           </button>
         </div>
       </div>
-
-      {profileChangedWarning && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
-          <span>
-            Profil veya hedef kalori değişti. Tiklenmemiş günlerin hedefi{" "}
-            <strong>{baseDailyTargetKcal} kcal</strong> olarak güncellendi.
-          </span>
-          {onResetTracker && (
-            <button
-              type="button"
-              onClick={onResetTracker}
-              className="rounded-lg border border-amber-400 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-900 hover:bg-amber-100 transition"
-            >
-              Takibi Sıfırla
-            </button>
-          )}
-        </div>
-      )}
 
       <div className="overflow-x-auto rounded-xl border border-slate-200">
         <table className="w-full text-left text-xs border-collapse">
