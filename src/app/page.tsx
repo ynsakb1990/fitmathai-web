@@ -10,6 +10,11 @@ import { DisclaimerBanner } from "@/components/DisclaimerBanner";
 import { ExerciseMotionLab } from "@/components/ExerciseMotionLab";
 import { ScaledDietSection } from "@/components/ScaledDietSection";
 import { UserForm } from "@/components/UserForm";
+import { WeightGoalCard } from "@/components/WeightGoalCard";
+import {
+  calculateWeightGoalPlan,
+  type GoalType,
+} from "@/lib/weightGoalEngine";
 import {
   type AllergyId,
   type ConditionId,
@@ -191,6 +196,8 @@ function GenderAvatar({ gender }: { gender: Gender }) {
 export default function HomePage() {
   const [profile, setProfile] = useState<UserProfile>(INITIAL_PROFILE);
   const [planVariant, setPlanVariant] = useState(0);
+  const [customTargetWeightKg, setCustomTargetWeightKg] = useState("");
+  const [customDailyDeficitKcal, setCustomDailyDeficitKcal] = useState("");
   const [selectedMeal, setSelectedMeal] = useState<ScaledMeal | null>(null);
   const [selectedExercise, setSelectedExercise] =
     useState<SelectedExerciseItem | null>(null);
@@ -449,6 +456,47 @@ export default function HomePage() {
     });
   }, [allEvaluatedRecipes, targetMealCaloriesByType]);
 
+  const weightGoalType: GoalType =
+    profile.goal === "kilo_verme"
+      ? "lose"
+      : profile.goal === "kas_kazanma"
+      ? "gain"
+      : "maintain";
+
+  const weightGoalPlan = useMemo(() => {
+    const parsedTarget = Number(customTargetWeightKg);
+    const parsedDeficit = Number(customDailyDeficitKcal);
+    return calculateWeightGoalPlan({
+      heightCm: profile.heightCm,
+      weightKg: profile.weightKg,
+      age: profile.age,
+      sex: profile.gender === "kadin" ? "female" : "male",
+      activityMultiplier: mathPlan.activityMultiplier,
+      goal: weightGoalType,
+      customTargetWeightKg:
+        customTargetWeightKg.trim() !== "" &&
+        Number.isFinite(parsedTarget) &&
+        parsedTarget > 0
+          ? parsedTarget
+          : undefined,
+      customDailyDeficitKcal:
+        customDailyDeficitKcal.trim() !== "" &&
+        Number.isFinite(parsedDeficit) &&
+        parsedDeficit >= 0
+          ? parsedDeficit
+          : undefined,
+    });
+  }, [
+    profile.heightCm,
+    profile.weightKg,
+    profile.age,
+    profile.gender,
+    mathPlan.activityMultiplier,
+    weightGoalType,
+    customTargetWeightKg,
+    customDailyDeficitKcal,
+  ]);
+
   // Kişi değiştiğinde eski seçili gün, alternatif sıra, modal ve geçici durumları sıfırla
   useEffect(() => {
     setPlanVariant(0);
@@ -509,6 +557,21 @@ export default function HomePage() {
           onClearHealth={handleClearHealth}
           onChange={setProfile}
           onSubmit={handleCalculate}
+        />
+
+        {/* Hedef Kilo ve Tahmini Program Süresi (7700 kcal/kg modeli) */}
+        <WeightGoalCard
+          goal={weightGoalType}
+          weightKg={profile.weightKg}
+          plan={weightGoalPlan}
+          customTargetWeightKg={customTargetWeightKg}
+          customDailyDeficitKcal={customDailyDeficitKcal}
+          onChangeCustomTargetWeight={setCustomTargetWeightKg}
+          onChangeCustomDailyDeficit={setCustomDailyDeficitKcal}
+          onResetCustom={() => {
+            setCustomTargetWeightKg("");
+            setCustomDailyDeficitKcal("");
+          }}
         />
 
         {/* Varsayılan kapalı Klinik Tarif Uyum ve Güvenli İkame Analizi */}
