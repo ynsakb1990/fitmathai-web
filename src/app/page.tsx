@@ -12,6 +12,7 @@ import {
 } from "@/components/ClinicalSwapAccordion";
 import { DisclaimerBanner } from "@/components/DisclaimerBanner";
 import { ExerciseMotionLab } from "@/components/ExerciseMotionLab";
+import { FitmathLogo, Navbar } from "@/components/Navbar";
 import { UserForm } from "@/components/UserForm";
 import { WeightGoalSummaryCard } from "@/components/WeightGoalSummaryCard";
 import {
@@ -61,13 +62,14 @@ import {
   type IntegratedMealSlotEntry,
 } from "@/lib/recipeScaler";
 import {
+  ArrowDown,
+  BarChart3,
   Clock,
   Dumbbell,
   FlaskConical,
-  Moon,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
-  Sun,
   X,
 } from "lucide-react";
 
@@ -246,25 +248,30 @@ function GenderAvatar({ gender }: { gender: Gender }) {
   }, [gender, imageSrc]);
 
   return (
-    <div className="w-full h-full flex flex-col items-center justify-between rounded-2xl bg-white border border-slate-200 p-4 shadow-inner">
+    <div className="w-full flex flex-col items-center justify-start gap-3 rounded-2xl bg-gradient-to-b from-slate-50 via-white to-slate-50 border border-slate-200/90 p-4 shadow-inner">
       <span
-        className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold border ${
+        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold border ${
           isFemale
             ? "bg-rose-50 text-rose-700 border-rose-200"
             : "bg-sky-50 text-sky-700 border-sky-200"
         }`}
       >
+        <span
+          className={`h-1.5 w-1.5 rounded-full ${
+            isFemale ? "bg-rose-500" : "bg-sky-500"
+          }`}
+        />
         {isFemale ? "Kadın Profili" : "Erkek Profili"}
       </span>
 
-      <div className="relative w-full max-w-[230px] h-[340px] sm:h-[390px] flex items-center justify-center bg-white my-2">
+      <div className="relative w-full max-w-[230px] h-[340px] sm:h-[390px] flex items-center justify-center my-2">
         {!imgFailed ? (
           <img
             key={gender}
             src={imageSrc}
             alt={isFemale ? "Kadın 3D profil mankeni" : "Erkek 3D profil mankeni"}
             onError={() => setImgFailed(true)}
-            className="w-full h-full object-contain object-bottom drop-shadow-sm"
+            className="w-full h-full object-contain object-bottom drop-shadow-md"
           />
         ) : (
           <div className="w-full h-full rounded-xl border border-dashed border-slate-300 bg-slate-50 flex flex-col items-center justify-center text-center p-4 text-slate-500 text-xs">
@@ -276,8 +283,8 @@ function GenderAvatar({ gender }: { gender: Gender }) {
         )}
       </div>
 
-      <p className="text-[11px] text-slate-400 text-center leading-snug">
-        {isFemale ? "Kadın tam boy profil" : "Erkek tam boy profil"}
+      <p className="text-[11px] font-medium text-slate-500 text-center leading-snug">
+        {isFemale ? "Kadın tam boy 3D model" : "Erkek tam boy 3D model"}
       </p>
     </div>
   );
@@ -957,52 +964,97 @@ export default function HomePage() {
     }, 50);
   };
 
-  return (
-    <div className="min-h-screen flex flex-col">
-      <DisclaimerBanner />
+  const hasActiveResults = Boolean(
+    hasCalculated &&
+      validProfile &&
+      nutritionCheck &&
+      nutritionCheck.status !== "expert_required" &&
+      fiveMealProgram
+  );
 
-      {/* Hero Başlık */}
-      <header className="bg-gradient-to-b from-emerald-900 via-emerald-800 to-teal-800 text-white py-10 px-4">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2.5 max-w-2xl">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 border border-white/20 px-3 py-1 text-xs font-semibold tracking-wide">
-              <FlaskConical className="h-3.5 w-3.5" />
-              TÜBİTAK 2204-A Lise Öğrencileri Araştırma Projesi
+  return (
+    <div id="ust" className="min-h-screen flex flex-col">
+      <DisclaimerBanner />
+      <Navbar
+        darkMode={darkMode}
+        onToggleDarkMode={toggleDarkMode}
+        hasResults={hasActiveResults}
+        recipeCount={ALL_RECIPES.length}
+      />
+
+      {/* Premium Bilimsel Hero Karşılama Alanı */}
+      <header className="relative overflow-hidden bg-gradient-to-br from-[#0B1324] via-[#102136] to-[#064E3B] text-white">
+        <div className="hero-grid-bg absolute inset-0 opacity-70 pointer-events-none" />
+        <div
+          aria-hidden="true"
+          className="absolute -top-24 right-0 h-80 w-80 rounded-full bg-emerald-500/20 blur-3xl pointer-events-none"
+        />
+
+        <div className="relative max-w-7xl mx-auto px-4 py-12 sm:py-16 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div className="lg:col-span-7 space-y-5">
+            <span className="inline-flex items-center gap-2 rounded-full bg-emerald-500/15 border border-emerald-400/35 px-3.5 py-1.5 text-xs font-bold tracking-wide text-emerald-200">
+              <FlaskConical className="h-3.5 w-3.5 text-emerald-400" />
+              TÜBİTAK 2204-A · Bilimsel Beslenme &amp; Spor Matematiği
             </span>
-            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-              Matematik Destekli Kişisel Diyet, Tarif ve Spor Platformu
+
+            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-[1.12] text-white">
+              Veriye Dayalı Beslenme,{" "}
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-300 via-teal-200 to-emerald-400">
+                Matematiksel Kesinlikle
+              </span>{" "}
+              Kişisel Sağlık.
             </h1>
-            <p className="text-emerald-100 text-sm sm:text-base leading-relaxed">
-              Mifflin-St Jeor kalori modeli, alerji ve hastalık filtreleme
-              algoritması, dinamik gramaj ölçekleme ve matematik sapma analizi
-              ile kişiselleştirilmiş günlük plan oluşturun.
+
+            <p className="text-slate-300 text-sm sm:text-base leading-relaxed max-w-2xl">
+              Mifflin-St Jeor enerji denklemi, Atwater 4/4/9 makro doğrulaması,
+              sıfır alerjen sızıntılı filtreleme, çok öğünlü porsiyon optimizasyonu
+              ve MET tabanlı haftalık spor planlaması tek bir bilimsel platformda.
             </p>
+
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <a
+                href="#profil"
+                className="inline-flex items-center gap-2 min-h-[46px] rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#0B1324] font-extrabold text-sm px-6 py-3 shadow-[0_10px_28px_-8px_rgba(16,185,129,0.65)] transition"
+              >
+                Profilini Oluştur
+                <ArrowDown className="h-4 w-4" />
+              </a>
+              <a
+                href="#arastirma"
+                className="inline-flex items-center gap-2 min-h-[46px] rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-semibold text-sm px-5 py-3 transition"
+              >
+                <BarChart3 className="h-4 w-4 text-emerald-300" />
+                Araştırma Analizini İncele
+              </a>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={toggleDarkMode}
-              aria-label={darkMode ? "Açık temaya geç" : "Karanlık temaya geç"}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 px-3 py-2 text-xs font-semibold text-white transition"
-            >
-              {darkMode ? (
-                <>
-                  <Sun className="h-4 w-4" />
-                  <span className="hidden sm:inline">Açık Tema</span>
-                </>
-              ) : (
-                <>
-                  <Moon className="h-4 w-4" />
-                  <span className="hidden sm:inline">Karanlık Tema</span>
-                </>
-              )}
-            </button>
-            <div className="hidden md:flex items-center gap-2 rounded-2xl bg-white/10 border border-white/20 px-4 py-3 text-sm">
-              <Sparkles className="h-5 w-5 text-emerald-300 shrink-0" />
+
+          {/* Sağ Bilimsel Güven & Özellik Kartları */}
+          <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3">
+            <div className="rounded-2xl bg-white/[0.06] backdrop-blur-md border border-white/15 p-4 flex items-center gap-3.5">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-500/20 border border-emerald-400/35 text-emerald-300">
+                <Sparkles className="h-5 w-5" />
+              </div>
               <div>
-                <div className="font-bold">{ALL_RECIPES.length} Tarif Havuzu</div>
-                <div className="text-xs text-emerald-200">
-                  Alerji & hastalık etiketli veri seti
+                <div className="text-sm font-extrabold text-white">
+                  {ALL_RECIPES.length} Tarif Havuzu
+                </div>
+                <div className="text-xs text-slate-300">
+                  9 alerjen + çapraz bulaşma etiketli, 5 öğünlü çok-makrolu optimizasyon
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-2xl bg-white/[0.06] backdrop-blur-md border border-white/15 p-4 flex items-center gap-3.5">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-500/20 border border-sky-400/35 text-sky-300">
+                <ShieldCheck className="h-5 w-5" />
+              </div>
+              <div>
+                <div className="text-sm font-extrabold text-white">
+                  Klinik Güvenlik Durdurucusu
+                </div>
+                <div className="text-xs text-slate-300">
+                  18 yaş altı, hamilelik, ilaç ve kronik hastalıkta otomatik reçeteyi durdurur
                 </div>
               </div>
             </div>
@@ -1011,7 +1063,7 @@ export default function HomePage() {
       </header>
 
       {/* Ana İçerik */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-8 space-y-10">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-8 sm:py-10 space-y-8 sm:space-y-10">
         <UserForm
           profile={profile}
           avatar={
@@ -1031,25 +1083,28 @@ export default function HomePage() {
         />
 
         {!hasCalculated || !validProfile || !nutritionCheck ? (
-          <section className="rounded-2xl border border-dashed border-emerald-300 bg-emerald-50/50 p-8 text-center space-y-2.5">
-            <h2 className="text-lg font-bold text-slate-900">
+          <section className="rounded-3xl border border-dashed border-emerald-300/90 bg-white p-8 sm:p-10 text-center shadow-card space-y-3">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-700">
+              <Sparkles className="h-6 w-6" />
+            </div>
+            <h2 className="text-xl font-extrabold text-slate-900">
               FITMATH AI&apos;ye Hoş Geldiniz
             </h2>
-            <p className="text-sm text-slate-600 max-w-xl mx-auto">
+            <p className="text-sm text-slate-600 max-w-xl mx-auto leading-relaxed">
               Başlamak için yukarıdan zorunlu bilgilerinizi doldurup{" "}
-              <strong>&ldquo;Programımı Hesapla&rdquo;</strong> butonuna
-              tıklayın. Eksik bilgi varken sahte veya varsayılan değerlerle
+              <strong className="text-slate-900">&ldquo;Programımı Hesapla&rdquo;</strong>{" "}
+              butonuna tıklayın. Eksik bilgi varken sahte veya varsayılan değerlerle
               hesaplama üretilmez.
             </p>
             {missingProfileFields.length > 0 && (
-              <div className="inline-flex flex-wrap items-center justify-center gap-1.5 pt-1 text-xs">
-                <span className="font-semibold text-amber-900">
-                  Eksik bilgiler:
+              <div className="inline-flex flex-wrap items-center justify-center gap-2 pt-2 text-xs">
+                <span className="font-bold text-slate-700">
+                  Tamamlanması gereken alanlar:
                 </span>
                 {missingProfileFields.map((field) => (
                   <span
                     key={field}
-                    className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 font-medium text-amber-900"
+                    className="rounded-full border border-amber-300 bg-amber-50 px-3 py-1 font-semibold text-amber-900"
                   >
                     {field}
                   </span>
@@ -1062,37 +1117,46 @@ export default function HomePage() {
             ref={resultsRef}
             role="alert"
             aria-live="polite"
-            className="scroll-mt-20 rounded-2xl border-2 border-amber-400 bg-amber-50 p-6 sm:p-8 text-amber-950 shadow-sm space-y-4"
+            className="scroll-mt-24 rounded-3xl border-2 border-amber-400/90 bg-white shadow-card overflow-hidden"
           >
-            <div className="space-y-1">
-              <span className="inline-flex items-center rounded-full border border-amber-400 bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900">
-                Güvenlik Durdurucusu Aktif
+            <div className="bg-gradient-to-r from-[#0B1324] via-[#271C11] to-[#78350F] px-6 py-5 text-white flex flex-wrap items-center gap-3.5">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-500/20 border border-amber-400/50 text-amber-300">
+                <ShieldAlert className="h-6 w-6" />
               </span>
-              <h2 className="text-lg sm:text-xl font-extrabold text-amber-950 pt-1">
-                Uzman Değerlendirmesi Gerekli — Otomatik Diyet ve Egzersiz Programı Durduruldu
-              </h2>
+              <div className="space-y-0.5">
+                <span className="inline-flex items-center rounded-full border border-amber-400/40 bg-amber-500/20 px-2.5 py-0.5 text-[11px] font-bold text-amber-200">
+                  Güvenlik Durdurucusu Aktif
+                </span>
+                <h2 className="text-lg sm:text-xl font-extrabold text-white">
+                  Uzman Değerlendirmesi Gerekli — Otomatik Diyet ve Egzersiz Programı Durduruldu
+                </h2>
+              </div>
             </div>
 
-            <p className="text-sm text-amber-900 leading-relaxed">
-              Güvenlik kurallarımız gereği bu profil için otomatik kalori açığı/fazlası,
-              kilo verme veya kas kazanma diyeti ve egzersiz reçetesi{" "}
-              <strong>üretilmemiştir</strong>. Lütfen kişiselleştirilmiş tıbbi beslenme ve
-              egzersiz planı için uzman hekim ve diyetisyene başvurun.
-            </p>
+            <div className="p-6 sm:p-7 bg-amber-50/40 space-y-4 text-amber-950">
+              <p className="text-sm text-slate-800 leading-relaxed">
+                Güvenlik kurallarımız gereği bu profil için otomatik kalori açığı/fazlası,
+                kilo verme veya kas kazanma diyeti ve egzersiz reçetesi{" "}
+                <strong className="text-slate-950">üretilmemiştir</strong>. Lütfen
+                kişiselleştirilmiş tıbbi beslenme ve egzersiz planı için uzman hekim ve
+                diyetisyene başvurun.
+              </p>
 
-            <ul className="list-disc pl-5 space-y-1.5 text-sm text-amber-950 bg-white/70 rounded-xl border border-amber-200 p-4">
-              {nutritionCheck.reasons.map((reason, idx) => (
-                <li key={idx} className="leading-relaxed">
-                  {reason}
-                </li>
-              ))}
-            </ul>
+              <ul className="space-y-2 text-sm text-amber-950 bg-white rounded-2xl border border-amber-200 p-4 shadow-sm">
+                {nutritionCheck.reasons.map((reason, idx) => (
+                  <li key={idx} className="flex items-start gap-2.5 leading-relaxed">
+                    <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-amber-500" />
+                    <span>{reason}</span>
+                  </li>
+                ))}
+              </ul>
 
-            <p className="text-xs text-amber-800">
-              Bu uygulama TÜBİTAK 2204-A eğitsel matematik modelleme prototipidir; 18 yaş
-              altı bireyler, hamilelik/emzirme, yeme bozukluğu riski, düzenli ilaç kullanımı
-              veya kronik hastalık varlığında otomatik program oluşturmaz.
-            </p>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Bu uygulama TÜBİTAK 2204-A eğitsel matematik modelleme prototipidir; 18 yaş
+                altı bireyler, hamilelik/emzirme, yeme bozukluğu riski, düzenli ilaç kullanımı
+                veya kronik hastalık varlığında otomatik program oluşturmaz.
+              </p>
+            </div>
           </section>
         ) : !baseMathPlan ||
           !mathPlan ||
@@ -1523,10 +1587,15 @@ export default function HomePage() {
         </div>
       )}
 
-      <footer className="border-t border-slate-200 bg-white py-5 px-4 text-center text-xs text-slate-500">
-        TÜBİTAK 2204-A Eğitsel Prototip · Bu platform tıbbi tavsiye niteliği
-        taşımaz. Beslenme ve sağlık kararları için uzman hekim veya diyetisyene
-        başvurunuz.
+      <footer className="mt-8 border-t border-white/10 bg-[#0B1324] text-slate-300 py-8 px-4">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+          <FitmathLogo compact />
+          <p className="text-xs text-slate-400 text-center sm:text-right max-w-xl leading-relaxed">
+            TÜBİTAK 2204-A Eğitsel Prototip · Bu platform tıbbi tavsiye niteliği
+            taşımaz. Beslenme ve sağlık kararları için uzman hekim veya diyetisyene
+            başvurunuz.
+          </p>
+        </div>
       </footer>
     </div>
   );

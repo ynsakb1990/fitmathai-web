@@ -113,37 +113,38 @@ export function ResearchAnalyticsModule() {
 
   return (
     <section
+      id="arastirma"
       aria-label="Araştırma ve Algoritma Performans Analiz Modülü"
-      className="rounded-2xl border border-indigo-200 bg-white shadow-sm overflow-hidden"
+      className="scroll-mt-24 rounded-3xl border border-slate-200/90 bg-white shadow-card overflow-hidden"
     >
-      {/* Üst Başlık / Aç-Kapa Çubuğu */}
+      {/* Üst Bilimsel Dashboard Başlık Çubuğu */}
       <button
         type="button"
         onClick={handleToggleOpen}
         aria-expanded={isOpen}
-        className="flex flex-wrap w-full items-center justify-between gap-3 px-4 sm:px-5 py-4 min-h-[56px] text-left bg-gradient-to-r from-indigo-50/80 via-white to-emerald-50/60 hover:from-indigo-50 hover:to-emerald-50 transition"
+        className="flex flex-wrap w-full items-center justify-between gap-4 px-5 sm:px-6 py-5 min-h-[64px] text-left bg-gradient-to-r from-[#0B1324] via-[#132238] to-[#064E3B] hover:brightness-105 text-white transition"
       >
-        <div className="flex items-start sm:items-center gap-3 min-w-0">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm">
+        <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 shadow-sm">
             <BarChart3 className="h-5 w-5" />
           </span>
-          <div className="space-y-0.5">
+          <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm sm:text-base font-bold text-slate-900">
+              <h2 className="text-base sm:text-lg font-extrabold tracking-tight text-white">
                 Araştırma &amp; Algoritma Performans Analiz Modülü
               </h2>
-              <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 border border-indigo-200 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-800">
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 px-2.5 py-0.5 text-[11px] font-bold text-emerald-200">
                 <FlaskConical className="h-3 w-3" />
                 TÜBİTAK 2204-A · Sentetik Benchmark
               </span>
             </div>
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-slate-300">
               200 tariflik havuzda 6 sentetik test profili × 7 gün (42 gün-plan) için alerji eleme, makro sapma, optimizasyon iyileşmesi ve süre analizi.
             </p>
           </div>
         </div>
 
-        <span className="inline-flex items-center gap-1.5 min-h-[38px] shrink-0 rounded-xl border border-indigo-200 bg-white px-3.5 py-2 text-xs font-semibold text-indigo-800 shadow-sm ml-auto">
+        <span className="inline-flex items-center gap-1.5 min-h-[42px] shrink-0 rounded-xl border border-white/20 bg-white/10 hover:bg-white/15 px-4 py-2 text-xs font-bold text-white shadow-sm ml-auto">
           {isOpen ? (
             <>
               Modülü Gizle <ChevronUp className="h-4 w-4" />

@@ -49,7 +49,7 @@ export function ClinicalSwapAccordion({ items, strictMode }: Props) {
   );
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+    <section className="rounded-3xl border border-slate-200/90 bg-white shadow-card overflow-hidden">
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}

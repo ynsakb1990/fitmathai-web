@@ -30,7 +30,7 @@ export function MathDeviationAccordion({
   const [showFormulas, setShowFormulas] = useState(false);
 
   return (
-    <section className="rounded-2xl border border-emerald-200 bg-white shadow-sm overflow-hidden">
+    <section className="rounded-3xl border border-emerald-200/90 bg-white shadow-card overflow-hidden">
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}

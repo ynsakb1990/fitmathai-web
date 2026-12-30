@@ -70,10 +70,10 @@ export function RecipeCard({ recipe, compact = false, customImages }: Props) {
   };
 
   return (
-    <article className="flex gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm hover:border-emerald-300 transition">
+    <article className="group flex flex-col sm:flex-row gap-3.5 rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-sm hover:border-emerald-300 hover:shadow-card-hover transition">
       <div
-        className={`relative shrink-0 overflow-hidden rounded-xl bg-slate-100 border border-slate-200 ${
-          compact ? "h-16 w-16" : "h-24 w-24 sm:h-28 sm:w-28"
+        className={`relative shrink-0 overflow-hidden rounded-xl bg-slate-100 border border-slate-200/80 ${
+          compact ? "h-16 w-16" : "h-40 w-full sm:h-28 sm:w-32"
         }`}
       >
         {hasCatalogSheetFile && sheet ? (
@@ -85,7 +85,7 @@ export function RecipeCard({ recipe, compact = false, customImages }: Props) {
               setSheetFailed(true);
               setImgSrc(RECIPE_IMAGE_FALLBACK || "/images/recipes/fallback.jpg");
             }}
-            className="absolute max-w-none object-cover"
+            className="absolute max-w-none object-cover transition-transform duration-300 group-hover:scale-105"
             style={{
               width: `${sheet.cols * 100}%`,
               height: `${sheet.rows * 100}%`,
@@ -99,42 +99,57 @@ export function RecipeCard({ recipe, compact = false, customImages }: Props) {
             alt={recipe.title}
             loading="lazy"
             onError={handleImgError}
-            className="h-full w-full object-cover"
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
+        )}
+        {!compact && (
+          <span className="absolute bottom-2 left-2 rounded-lg bg-[#0B1324]/85 backdrop-blur-sm px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-300 shadow-sm">
+            {recipe.caloriesKcal} kcal
+          </span>
         )}
       </div>
 
-      <div className="min-w-0 flex-1 space-y-1">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0">
-            <span className="text-[11px] font-medium text-emerald-700">
+      <div className="min-w-0 flex-1 flex flex-col justify-between gap-2">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-800">
               {recipe.mealType} · {recipe.code}
             </span>
-            <h4 className="text-sm font-semibold text-slate-900 leading-snug truncate">
-              {recipe.title}
-            </h4>
+            {compact && (
+              <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
+                {recipe.caloriesKcal} kcal
+              </span>
+            )}
           </div>
-          <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
-            {recipe.caloriesKcal} kcal
-          </span>
+          <h4 className="text-sm sm:text-[15px] font-bold text-slate-900 leading-snug">
+            {recipe.title}
+          </h4>
+          <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
+            <span className="font-semibold text-slate-700">Malzemeler:</span>{" "}
+            {recipe.ingredientsSummary}
+          </p>
         </div>
 
-        <p className="text-xs text-slate-600 line-clamp-2">
-          <span className="font-medium text-slate-700">Malzemeler:</span>{" "}
-          {recipe.ingredientsSummary}
-        </p>
-
         {!compact && (
-          <div className="flex flex-wrap gap-1.5 pt-0.5 text-[11px] text-slate-600">
-            <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 text-emerald-800">
-              P: {recipe.proteinG}g
-            </span>
-            <span className="rounded-md bg-sky-50 px-1.5 py-0.5 text-sky-800">
-              K: {recipe.carbsG}g
-            </span>
-            <span className="rounded-md bg-amber-50 px-1.5 py-0.5 text-amber-800">
-              Y: {recipe.fatG}g
-            </span>
+          <div className="grid grid-cols-3 gap-1.5 pt-1 text-[11px] font-mono">
+            <div className="rounded-lg bg-emerald-50/90 border border-emerald-200/70 px-2 py-1 text-center">
+              <span className="text-emerald-700 font-sans text-[10px] block leading-none">
+                Protein
+              </span>
+              <strong className="text-emerald-900 font-bold">{recipe.proteinG}g</strong>
+            </div>
+            <div className="rounded-lg bg-sky-50/90 border border-sky-200/70 px-2 py-1 text-center">
+              <span className="text-sky-700 font-sans text-[10px] block leading-none">
+                Karb
+              </span>
+              <strong className="text-sky-900 font-bold">{recipe.carbsG}g</strong>
+            </div>
+            <div className="rounded-lg bg-amber-50/90 border border-amber-200/70 px-2 py-1 text-center">
+              <span className="text-amber-700 font-sans text-[10px] block leading-none">
+                Yağ
+              </span>
+              <strong className="text-amber-900 font-bold">{recipe.fatG}g</strong>
+            </div>
           </div>
         )}
       </div>

@@ -4,14 +4,25 @@
 
 @layer base {
   body {
-    @apply bg-slate-50 text-slate-900 antialiased transition-colors;
+    background-color: #f4f7fb;
+    color: #0f172a;
+    @apply antialiased transition-colors;
   }
   html.dark body {
-    @apply bg-slate-950 text-slate-100;
+    background-color: #080e1a;
+    color: #e2e8f0;
   }
 }
 
-/* Karanlık tema genel yüzey uyarlaması */
+/* Bilimsel hero hafif ızgara dokusu */
+.hero-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+/* Karanlık tema genel yüzey uyarlaması (Koyu Lacivert & Antrasit) */
 html.dark .bg-white {
   background-color: #0f172a !important;
   color: #e2e8f0;
@@ -19,18 +30,23 @@ html.dark .bg-white {
 html.dark .bg-slate-50,
 html.dark .bg-slate-50\/40,
 html.dark .bg-slate-50\/50,
+html.dark .bg-slate-50\/60,
 html.dark .bg-slate-50\/70,
 html.dark .bg-slate-50\/80 {
+  background-color: #162238 !important;
+}
+html.dark .bg-slate-100 {
   background-color: #1e293b !important;
 }
 html.dark .border-slate-100,
 html.dark .border-slate-200,
+html.dark .border-slate-200\/80,
 html.dark .border-slate-300 {
-  border-color: #334155 !important;
+  border-color: #26344d !important;
 }
 html.dark .text-slate-900,
 html.dark .text-slate-800 {
-  color: #f1f5f9 !important;
+  color: #f8fafc !important;
 }
 html.dark .text-slate-700,
 html.dark .text-slate-600 {
@@ -42,9 +58,9 @@ html.dark .text-slate-400 {
 }
 html.dark input,
 html.dark select {
-  background-color: #0f172a !important;
+  background-color: #0b1324 !important;
   color: #f8fafc !important;
-  border-color: #475569 !important;
+  border-color: #334155 !important;
 }
 
 @media print {
@@ -100,7 +116,6 @@ html.dark select {
   50% { transform: translateY(-14px); }
 }
 
-/* IT-Dimension stüdyo: hafif, abartısız nefes / tempo geçişi */
 @keyframes studioBreath {
   0%, 100% { transform: translateY(0px) scale(1); }
   50% { transform: translateY(-4px) scale(1.016); }

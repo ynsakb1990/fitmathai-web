@@ -111,44 +111,50 @@ export function IntegratedDailyProgramSection({
     WEEK_DAYS[((activeDayIndex - 1) % 7 + 7) % 7] ?? WEEK_DAYS[0];
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
-        <div className="space-y-0.5">
+    <section
+      id="beslenme"
+      className="scroll-mt-24 rounded-3xl border border-slate-200/90 bg-white shadow-card overflow-hidden"
+    >
+      {/* Üst Başlık Bandı */}
+      <div className="bg-gradient-to-r from-[#0B1324] via-[#132238] to-[#0B3B31] px-5 sm:px-6 py-5 text-white flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="flex items-center gap-2 text-base sm:text-lg font-bold text-slate-900">
-              <Utensils className="h-5 w-5 text-emerald-600 shrink-0" />
-              Günlük 5 Öğünlük Diyet Programı ve Ölçeklenmiş Tarifler
-            </h3>
-            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 px-2.5 py-0.5 text-[11px] font-bold text-emerald-200">
               Gün {activeDayIndex} · {currentDayInfo.full}
             </span>
-            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-700">
+            <span className="rounded-full bg-white/10 border border-white/15 px-2.5 py-0.5 text-[11px] font-medium text-slate-200">
               {SWAP_FOCUS_BADGE[swapFocus]}
             </span>
           </div>
-          <p className="text-xs text-slate-500">
-            <strong>{filterAudit.totalRecipes} benzersiz tarif</strong> içinden{" "}
-            <strong className="text-emerald-700">{filterAudit.safeCount} uygun</strong>,{" "}
-            <strong className="text-rose-700">{filterAudit.excludedCount} elendi</strong> · Hedef:{" "}
-            <strong>{dailyTargetKcal} kcal</strong>. Besin değerleri tahmini eğitsel değerlerdir.
+          <h3 className="flex items-center gap-2 text-lg sm:text-xl font-extrabold tracking-tight text-white">
+            <Utensils className="h-5 w-5 text-emerald-400 shrink-0" />
+            Günlük 5 Öğünlük Diyet Programı ve Ölçeklenmiş Tarifler
+          </h3>
+          <p className="text-xs text-slate-300">
+            <strong className="text-white">{filterAudit.totalRecipes} benzersiz tarif</strong> içinden{" "}
+            <strong className="text-emerald-300">{filterAudit.safeCount} uygun</strong>,{" "}
+            <strong className="text-rose-300">{filterAudit.excludedCount} elendi</strong> · Hedef:{" "}
+            <strong className="text-white font-mono">{dailyTargetKcal} kcal</strong>. Besin değerleri tahmini eğitsel değerlerdir.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
-          <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-slate-800 font-mono">
+          <span className="rounded-xl bg-white/10 border border-white/15 px-3 py-1.5 text-white font-mono">
             Toplam: {totals.calories} kcal
           </span>
-          <span className="rounded-lg bg-emerald-50 px-2 py-1 text-emerald-800 font-mono">
+          <span className="rounded-xl bg-emerald-500/20 border border-emerald-400/30 px-2.5 py-1.5 text-emerald-200 font-mono">
             P: {totals.protein}g
           </span>
-          <span className="rounded-lg bg-sky-50 px-2 py-1 text-sky-800 font-mono">
+          <span className="rounded-xl bg-sky-500/20 border border-sky-400/30 px-2.5 py-1.5 text-sky-200 font-mono">
             K: {totals.carbs}g
           </span>
-          <span className="rounded-lg bg-amber-50 px-2 py-1 text-amber-800 font-mono">
+          <span className="rounded-xl bg-amber-500/20 border border-amber-400/30 px-2.5 py-1.5 text-amber-200 font-mono">
             Y: {totals.fat}g
           </span>
         </div>
       </div>
+
+      <div className="p-4 sm:p-6 space-y-5">
 
       {/* Güvenli Filtreleme Yapılamadığında Program Durdurma Uyarısı */}
       {programBlocked && (
@@ -523,6 +529,7 @@ export function IntegratedDailyProgramSection({
             )}
           </div>
         )}
+      </div>
       </div>
     </section>
   );
