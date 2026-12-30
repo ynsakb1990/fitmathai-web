@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import recipesData from "@/data/recipes.json";
 import { AdherenceTrackerTable } from "@/components/AdherenceTrackerTable";
-import { RecipeCatalogSection } from "@/components/RecipeCatalogSection";
+import { IntegratedDailyProgramSection } from "@/components/IntegratedDailyProgramSection";
 import {
   ClinicalSwapAccordion,
   type RecipeDetail,
@@ -268,6 +268,7 @@ export default function HomePage() {
   ]);
   const [trackerHydrated, setTrackerHydrated] = useState(false);
   const prevProfileKeyRef = useRef<string | null>(null);
+  const [activeDayIndex, setActiveDayIndex] = useState<number>(1);
   const [selectedMeal, setSelectedMeal] = useState<ScaledMeal | null>(null);
   const [selectedExercise, setSelectedExercise] =
     useState<SelectedExerciseItem | null>(null);
@@ -301,6 +302,7 @@ export default function HomePage() {
                 ? parsed.rows[0].dateISO
                 : todayISO;
             setTrackerRows(normalizeSequentialDates(parsed.rows, startDate));
+            setActiveDayIndex(parsed.rows[parsed.rows.length - 1]?.dayIndex ?? 1);
             setTrackerHydrated(true);
             return;
           }
@@ -328,6 +330,7 @@ export default function HomePage() {
       prevProfileKeyRef.current = profileKey;
       const freshRow = createInitialDayOneRow(baseMathPlan.targetCalories, todayISO);
       setTrackerRows([freshRow]);
+      setActiveDayIndex(1);
       setAdaptedOverride(null);
       setPlanVariant(0);
       setSelectedDayIndex(0);
@@ -654,6 +657,40 @@ export default function HomePage() {
     setModalPaused(false);
   }, [profileSignature]);
 
+  const integratedAllergies = useMemo(() => {
+    const out = new Set<string>();
+    const map: Record<string, string> = {
+      gluten: "Gluten",
+      sut: "Süt Ürünleri",
+      yumurta: "Yumurta",
+      kuruyemis: "Kuruyemiş / Susam",
+      yer_fistigi: "Kuruyemiş / Susam",
+      susam: "Kuruyemiş / Susam",
+      balik: "Balık",
+      kabuklu_deniz: "Balık",
+    };
+    for (const a of profile.allergies) {
+      if (map[a]) out.add(map[a]);
+    }
+    if (profile.diseases.includes("colyak")) out.add("Gluten");
+    if (profile.diseases.includes("laktoz_intoleransi"))
+      out.add("Süt Ürünleri");
+    return Array.from(out);
+  }, [profile.allergies, profile.diseases]);
+
+  const integratedConditions = useMemo(() => {
+    const out = new Set<string>();
+    const map: Record<string, string> = {
+      diyabet: "Diyabet / İnsülin Direnci",
+      kolesterol: "Hiperlipidemi",
+      hipertansiyon: "Hipertansiyon",
+    };
+    for (const d of profile.diseases) {
+      if (map[d]) out.add(map[d]);
+    }
+    return Array.from(out);
+  }, [profile.diseases]);
+
   const handleResetTracker = () => {
     const today = getTodayISO();
     const freshRows = [
@@ -661,6 +698,7 @@ export default function HomePage() {
     ];
     setAdaptedOverride(null);
     setPlanVariant(0);
+    setActiveDayIndex(1);
     setTrackerRows(freshRows);
     try {
       const payload: TrackerStoragePayload = { profileKey, rows: freshRows };
@@ -707,6 +745,9 @@ export default function HomePage() {
     });
     // Aynı alerji/hastalık filtresiyle sıradaki yeni 4 öğünlük planı seç
     setPlanVariant((prev) => prev + 1);
+
+    const nextDayIndex = trackerRows.length + 1;
+    setActiveDayIndex(nextDayIndex);
 
     setTrackerRows((prev) => {
       const startDate =
@@ -836,7 +877,22 @@ export default function HomePage() {
           )}
         </div>
 
-        <div ref={resultsRef} className="scroll-mt-20">
+        <div ref={resultsRef} className="scroll-mt-20 space-y-6">
+          {/* 200 Tariflik ALL_RECIPES Entegre Günlük Diyet Programı & Ölçeklenmiş Tarifler */}
+          <IntegratedDailyProgramSection
+            activeDayIndex={activeDayIndex}
+            dailyTargetKcal={mathPlan.targetCalories}
+            allergies={integratedAllergies}
+            conditions={integratedConditions}
+            swapFocus={
+              (adaptedOverride?.swapFocus as
+                | "high_satiety_low_gi"
+                | "balanced_protein"
+                | "standard") ?? "standard"
+            }
+            profileKey={profileKey}
+          />
+
           <ResultsDashboard
             key={profileSignature}
             profileSignature={profileSignature}
@@ -872,13 +928,6 @@ export default function HomePage() {
             onRefreshPlan={handleRefreshPlan}
           />
         </section>
-
-        {/* 200 Tariflik Alerji & Hastalık Filtreli Kütüphane */}
-        <RecipeCatalogSection
-          allergies={profile.allergies}
-          diseases={profile.diseases}
-          defaultOpen={false}
-        />
       </main>
 
       {/* Tarif Görseli Lightbox Modalı */}
