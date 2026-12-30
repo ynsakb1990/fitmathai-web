@@ -2,7 +2,10 @@
 
 import React, { useEffect, useState } from "react";
 import type { RecipeItem } from "@/data/recipes200";
-import { RECIPE_IMAGE_FALLBACK } from "@/data/recipeImageManifest";
+import {
+  AVAILABLE_CATALOG_SHEETS,
+  RECIPE_IMAGE_FALLBACK,
+} from "@/data/recipeImageManifest";
 import { getRecipeDisplayImage } from "@/lib/recipeImage";
 
 interface Props {
@@ -12,6 +15,10 @@ interface Props {
 }
 
 export function RecipeCard({ recipe, compact = false, customImages }: Props) {
+  const sheet = recipe.catalogSheet;
+  const hasCatalogSheetFile = Boolean(
+    sheet && !customImages?.[recipe.id] && AVAILABLE_CATALOG_SHEETS.includes(sheet.src)
+  );
   const resolvedInitial = getRecipeDisplayImage({
     id: recipe.id,
     mealType: recipe.mealType,
@@ -38,19 +45,34 @@ export function RecipeCard({ recipe, compact = false, customImages }: Props) {
           compact ? "h-16 w-16" : "h-24 w-24 sm:h-28 sm:w-28"
         }`}
       >
-        <img
-          src={imgSrc}
-          alt={recipe.title}
-          loading="lazy"
-          onError={() => {
-            if (imgSrc !== recipe.fallbackImage) {
-              setImgSrc(recipe.fallbackImage);
-            } else if (imgSrc !== RECIPE_IMAGE_FALLBACK) {
-              setImgSrc(RECIPE_IMAGE_FALLBACK);
-            }
-          }}
-          className="h-full w-full object-cover"
-        />
+        {hasCatalogSheetFile && sheet ? (
+          <div
+            role="img"
+            aria-label={recipe.title}
+            className="h-full w-full bg-no-repeat"
+            style={{
+              backgroundImage: `url("${sheet.src}")`,
+              backgroundSize: `${sheet.cols * 100}% ${sheet.rows * 100}%`,
+              backgroundPosition: `${
+                sheet.cols > 1 ? (sheet.col / (sheet.cols - 1)) * 100 : 0
+              }% ${sheet.rows > 1 ? (sheet.row / (sheet.rows - 1)) * 100 : 0}%`,
+            }}
+          />
+        ) : (
+          <img
+            src={imgSrc}
+            alt={recipe.title}
+            loading="lazy"
+            onError={() => {
+              if (imgSrc !== recipe.fallbackImage) {
+                setImgSrc(recipe.fallbackImage);
+              } else if (imgSrc !== RECIPE_IMAGE_FALLBACK) {
+                setImgSrc(RECIPE_IMAGE_FALLBACK);
+              }
+            }}
+            className="h-full w-full object-cover"
+          />
+        )}
       </div>
 
       <div className="min-w-0 flex-1 space-y-1">

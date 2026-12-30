@@ -5,6 +5,19 @@ import {
 
 export type MealType = "Kahvaltı" | "Ara Öğün" | "Öğle" | "Akşam";
 
+export interface CatalogSheetCrop {
+  /** Katalog görsel dosya yolu (public/images/recipes/catalog/<dosya>) */
+  src: string;
+  /** 0 tabanlı sütun indeksi */
+  col: number;
+  /** 0 tabanlı satır indeksi */
+  row: number;
+  /** Toplam sütun sayısı */
+  cols: number;
+  /** Toplam satır sayısı */
+  rows: number;
+}
+
 export interface RecipeItem {
   id: string;
   code: string;
@@ -20,6 +33,68 @@ export interface RecipeItem {
   chronicRestrictions: string[];
   image: string;
   fallbackImage: string;
+  /** Opsiyonel 5x5 katalog sayfası kırpma koordinatları */
+  catalogSheet?: CatalogSheetCrop;
+}
+
+const CATALOG_SHEET_RULES: {
+  prefix: string;
+  startNo: number;
+  endNo: number;
+  src: string;
+  cols: number;
+  rows: number;
+}[] = [
+  {
+    prefix: "kahvalti",
+    startNo: 1,
+    endNo: 25,
+    src: "/images/recipes/catalog/7cc881-1-draft.jpg",
+    cols: 5,
+    rows: 5,
+  },
+  {
+    prefix: "kahvalti",
+    startNo: 26,
+    endNo: 50,
+    src: "/images/recipes/catalog/d1dbdf-7-new_version.jpg",
+    cols: 5,
+    rows: 5,
+  },
+  {
+    prefix: "ogle",
+    startNo: 1,
+    endNo: 25,
+    src: "/images/recipes/catalog/5zvUlAZLVjehXimx.jpg",
+    cols: 5,
+    rows: 5,
+  },
+  {
+    prefix: "aksam",
+    startNo: 1,
+    endNo: 25,
+    src: "/images/recipes/catalog/archive_4c4a08_2.jpg",
+    cols: 5,
+    rows: 5,
+  },
+];
+
+function resolveCatalogSheet(
+  prefix: string,
+  no: number
+): CatalogSheetCrop | undefined {
+  const rule = CATALOG_SHEET_RULES.find(
+    (r) => r.prefix === prefix && no >= r.startNo && no <= r.endNo
+  );
+  if (!rule) return undefined;
+  const offset = no - rule.startNo;
+  return {
+    src: rule.src,
+    col: offset % rule.cols,
+    row: Math.floor(offset / rule.cols),
+    cols: rule.cols,
+    rows: rule.rows,
+  };
 }
 
 const MEAL_PREFIX_BY_TYPE: Record<MealType, string> = {
@@ -258,6 +333,7 @@ function parseRawSection(
         chronicRestrictions: detectChronicFlags(fullText),
         image,
         fallbackImage: RECIPE_IMAGE_FALLBACK || MEAL_FALLBACKS[mealType],
+        catalogSheet: resolveCatalogSheet(prefix, no),
       };
     });
 }
